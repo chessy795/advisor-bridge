@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 400" width="1240" height="400" role="img" aria-labelledby="title desc">
+<title id="title">Advisor Bridge</title>
+<desc id="desc">One prompt. Three independent answers. Compare before you commit.</desc>
+<defs>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.25" fill="#ffffff" opacity=".13"/></pattern>
+<radialGradient id="glow" cx=".79" cy=".55" r=".56"><stop stop-color="#2c264a"/><stop offset="1" stop-color="#10111c"/></radialGradient>
+</defs>
+<rect width="1240" height="400" rx="24" fill="url(#glow)"/>
+<path fill="url(#dots)" d="M658 18h554v364H658z"/>
+<g transform="translate(53 35) scale(.62)"><g fill="none" stroke-width="10" stroke-linecap="round"><path stroke="#a38bff" d="M10 75 V59 A38 38 0 0 1 86 59 V75"/><path stroke="#61e8ce" d="M26 75 V59 A22 22 0 0 1 70 59 V75"/><path stroke="#ffad69" d="M42 75 V59 A6 6 0 0 1 54 59 V75"/></g></g>
+<g font-family="Arial,Helvetica,sans-serif">
+<text x="123" y="77" fill="#fff" font-size="30" font-weight="bold" letter-spacing="-1">Advisor Bridge</text>
+<text x="53" y="187" fill="#fcfaff" font-size="67" font-weight="bold" letter-spacing="-3">One prompt.</text>
+<text x="53" y="263" fill="#fcfaff" font-size="67" font-weight="bold" letter-spacing="-3">Three answers.</text>
+<text x="56" y="329" fill="#ccc9e1" font-size="28" letter-spacing="-.4">Compare before you commit.</text>
+</g>
+<g fill="none" stroke-width="5">
+<path d="M704 200 C828 200 770 85 910 85" stroke="#a38bff"/>
+<path d="M704 200H910" stroke="#61e8ce"/>
+<path d="M704 200 C828 200 770 315 910 315" stroke="#ffad69"/>
+</g>
+<rect x="610" y="157" width="108" height="86" rx="20" fill="#17182a" stroke="#686485" stroke-width="2"/>
+<path d="M635 186l15 14-15 14M662 214h24" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(898 42)"><rect x="0" width="270" height="86" rx="15" fill="#171727" stroke="#a38bff" stroke-width="2"/><circle cx="0" cy="43" r="6" fill="#a38bff"/><rect x="21" y="21" width="44" height="44" rx="10" fill="#a38bff"/><text x="43" y="51" text-anchor="middle" font-size="24" font-weight="bold" font-family="monospace" fill="#151320">A</text><path d="M87 28h114M87 43h152M87 58h76" stroke="#a38bff" opacity=".8" stroke-width="6" stroke-linecap="round"/></g>
+<g transform="translate(898 157)"><rect x="0" width="270" height="86" rx="15" fill="#171727" stroke="#61e8ce" stroke-width="2"/><circle cx="0" cy="43" r="6" fill="#61e8ce"/><rect x="21" y="21" width="44" height="44" rx="10" fill="#61e8ce"/><text x="43" y="51" text-anchor="middle" font-size="24" font-weight="bold" font-family="monospace" fill="#151320">B</text><path d="M87 28h152M87 43h98M87 58h130" stroke="#61e8ce" opacity=".8" stroke-width="6" stroke-linecap="round"/></g>
+<g transform="translate(898 272)"><rect x="0" width="270" height="86" rx="15" fill="#171727" stroke="#ffad69" stroke-width="2"/><circle cx="0" cy="43" r="6" fill="#ffad69"/><rect x="21" y="21" width="44" height="44" rx="10" fill="#ffad69"/><text x="43" y="51" text-anchor="middle" font-size="24" font-weight="bold" font-family="monospace" fill="#151320">C</text><path d="M87 28h83M87 43h147M87 58h113" stroke="#ffad69" opacity=".8" stroke-width="6" stroke-linecap="round"/></g>
+</svg>

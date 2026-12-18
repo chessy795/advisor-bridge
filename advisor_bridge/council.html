@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Council · Advisor</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4f7;color:#182338;font:15px/1.55 system-ui,sans-serif;--p:white;--line:#dfe4ed;--mute:#54647a;--a:#2649b8;--t:#e7edff}
+main{max-width:1390px;margin:auto;padding:3.5vw}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.brand{font-size:20px;letter-spacing:-.6px;font-weight:680}small,summary{color:var(--mute)}small{font-size:12px}.tag{background:var(--t);color:var(--a);padding:4px 11px;font-size:12px;border-radius:18px}
+h1{font:500 clamp(32px,4vw,56px)/1.1 Georgia;margin:28px 0 12px;letter-spacing:-1px}h2{font-size:17px;line-height:1.35;margin:0}p{white-space:pre-wrap;overflow-wrap:anywhere}#criteria{color:var(--mute);max-width:900px}
+nav{justify-content:flex-start;margin:24px 0 14px}button{background:var(--p);font:inherit;font-size:13px;border:1px solid var(--line);color:inherit;border-radius:9px;padding:8px 14px;cursor:pointer}
+button.active{background:var(--a);color:var(--p)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:14px}article,section{background:var(--p);border:1px solid var(--line);padding:21px;border-radius:15px;min-width:0}article.won{border:2px solid var(--a)}section{margin:16px 0;border-left:4px solid var(--a)}#verdict:empty{display:none}summary{cursor:pointer}footer{margin-top:22px}details p{font-size:14px;max-width:920px}
+@media(prefers-color-scheme:dark){body{background:#141922;color:#eff3ff;--p:#202735;--line:#35435a;--mute:#abb7cc;--a:#adc6ff;--t:#2b3850}}
+</style></head><body><main>
+<header><div class="brand">Advisor <span style="color:var(--a)">/ Council</span></div><div class="line"><span class="tag" id="stage"></span><button onclick="location.reload()">Refresh</button></div></header>
+<h1 id="title"></h1><p id="criteria"></p><details><summary>Original request</summary><p id="prompt"></p></details>
+<section id="verdict"></section><nav id="nav"></nav><div class="cards" id="cards"></div><footer><small id="foot"></small></footer>
+</main><script>
+const d=/*DATA*/null,$=x=>document.getElementById(x),el=(t,v,c='')=>{let a=document.createElement(t);a.textContent=v;a.className=c;return a};
+function view(s){
+ $('cards').replaceChildren();$('nav').replaceChildren();
+ for(const [key,caption] of Object.entries({draft:'Originals',review:'Peer reviews',revision:'Revisions',compare:'Compare generations'})){
+ if(key!=='draft'&&!Object.keys(key==='compare'?d.revision:d[key]).length)continue;
+ const b=el('button',caption,key===s?'active':'');b.onclick=()=>view(key);$('nav').append(b)}
+ const rows=s==='compare'?d.draft:d[s];
+ for(const [id,text] of Object.entries(rows)){
+ let card=el('article','',(s!=='review'&&id===d.winner)?'won':''),h=el('div','','line');
+ h.append(el('h2',(s==='review'?'Reviewer ':'Candidate ')+id),el('span',d.authors[id[0]]||'Anonymous','tag'));card.append(h,el('p',text));
+ if(s!=='review'&&d.scores?.[id])card.append(el('p',d.scores[id],'tag'));
+ if(s==='compare'&&d.revision[id[0]+'2']){const v=id[0]+'2';card.append(el('hr',''),el('h2','Revision '+v+(v===d.winner?' · Selected':'')),el('p',d.revision[v]));if(d.scores?.[v])card.append(el('p',d.scores[v],'tag'))}
+ if(s!=='review'&&d.credit?.[id])card.append(el('small','Contribution · '+d.credit[id]));$('cards').append(card)}
+ if(!$('cards').children.length)$('cards').append(el('article','Originals will appear together after the independent pass.'))
+}
+if(d){
+ $('title').textContent=d.title;$('criteria').textContent=d.criteria;$('prompt').textContent=d.prompt;
+ $('stage').textContent=d.mode+' · '+d.phase;
+ if(d.decision){const v=$('verdict');v.append(el('h2',d.winner?'Selected · '+d.winner:'Stopped'),el('p',d.decision));if(d.evidence)v.append(el('small','Evidence · '+d.evidence));if(d.synthesis)v.append(el('p',d.synthesis))}
+ $('foot').textContent=[d.id,...Object.entries(d.state).map(([k,v])=>k+' '+v),d.phase==='closed'?'Decision recorded':'Labels hidden until the decision'].join('  /  ');
+ if(d.arrivals){
+  $('nav').remove();$('cards').style.marginTop='20px';
+  $('stage').textContent='Parallel · '+d.arrivals.filter(r=>r.state==='done').length+' of 3 ready';
+  const note={preview:'Awaiting approval',working:'Solving independently…',starting:'Starting…',running:'Working…',inspect:'Check this run before retrying.',stopped:'Stopped',withdrawn:'Withdrawn'};
+  for(const lane of d.arrivals){
+   let card=el('article','',lane.label===d.winner?'won':''),h=el('div','','line');
+   h.append(el('h2',lane.name),el('span',lane.state==='done'?'Ready':lane.state,'tag'));card.append(h);
+   if(lane.at)card.append(el('small','Returned '+new Date(lane.at*1000).toLocaleTimeString()));
+   card.append(el('p',lane.text||note[lane.state]||lane.state));
+   if(lane.id&&lane.at){const link=el('a','View conversation');link.style.color='var(--a)';link.href='../threads/'+lane.id+'.html';card.append(link)}
+   $('cards').append(card)
+  }
+  $('foot').textContent=d.id+' / Independent work · No replies shared between models';
+  if(location.protocol==='file:'&&d.arrivals.some(x=>['running','starting'].includes(x.state)))setTimeout(()=>{if(!window.getSelection().toString()&&window.scrollY===0)location.reload()},6000)
+ }else view(Object.keys(d.revision).length?'compare':'draft')
+}
+</script></body></html>

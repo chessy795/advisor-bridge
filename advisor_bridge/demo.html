@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Two requests. One seat. Pick a fix and replay the race. An offline example of independent answers with Advisor Bridge.">
+<meta name="color-scheme" content="dark">
+<title>The last seat · Advisor Bridge</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f6f6fb;--dim:#b4b5cb;--muted:#9294b1;--edge:#33354b;--mint:#61e8ce;--dark:#10111c}
+body{margin:0;background:radial-gradient(ellipse at 74% 4%,#211e38,transparent 56%),var(--dark);color:var(--ink);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+main{max-width:1140px;padding:28px 40px;margin:auto}header,footer,.between,.brand,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid var(--edge)}
+.brand{font-weight:680;letter-spacing:-.6px;font-size:21px}
+nav{display:flex;gap:18px;align-items:center}nav a,footer a{color:var(--ink);text-decoration:none;border-bottom:1px solid #88869d;font-size:.9rem}
+nav a:hover,footer a:hover{color:var(--mint)}
+.eyebrow,code,.name,.state{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+.eyebrow{margin:42px 0 10px;color:var(--mint)}
+h1{font-size:clamp(38px,5.65vw,70px);line-height:1.07;letter-spacing:-.056em;margin:0 0 17px;font-weight:670}
+.lead{max-width:810px;font-size:18px;color:var(--dim);margin:0 0 30px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.card{display:flex;flex-direction:column;gap:12px;text-align:left;background:#1b1c2b;border:1px solid #41415a;border-radius:18px;padding:23px;min-width:0;transition:background .14s}
+.card:hover:not(:disabled),.card[aria-pressed=true]{background:#232338;border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone)}
+.card:disabled{cursor:default;opacity:1}.card:nth-child(1){--tone:#ad97ff}.card:nth-child(2){--tone:var(--mint)}.card:nth-child(3){--tone:#ffb376}
+.name{display:flex;align-items:center;justify-content:space-between;color:var(--tone)}
+.dot{width:16px;height:16px;border:1px solid #7b7d93;border-radius:50%;display:inline-block}
+[aria-pressed=true] .dot{border:4px solid #191b2c;background:var(--tone);outline:1px solid var(--tone)}
+.card strong{font-size:21px;line-height:1.22;letter-spacing:-.6px}
+.body{font-size:15px;color:#c6c7da}
+code{display:block;margin-top:auto;text-transform:none;letter-spacing:0;font-size:13px;color:var(--tone);background:#121321;padding:11px;border-radius:7px;overflow-wrap:anywhere}
+.toolbar{margin:22px 0 30px}.note{color:var(--dim);font-size:14px}#run{padding:12px 24px;border-radius:11px;border:0;background:var(--mint);color:#101820;font-weight:700;min-width:184px}
+#run:hover{background:#99f6e4}
+#result{border-top:1px solid var(--edge);padding:24px 0}
+h2{font-size:26px;letter-spacing:-.7px;margin:0 0 12px}
+.state{letter-spacing:.015em;color:#ffb078}.pass{color:var(--mint)}
+table{width:100%;text-align:left;border-collapse:collapse}td,th{border-bottom:1px solid var(--edge);padding:10px 7px;font-size:15px;vertical-align:top}
+th,summary{color:var(--dim)}summary{cursor:pointer}
+details{margin:20px 0}li{margin:6px 0;color:var(--dim)}
+footer{border-top:1px solid var(--edge);padding:20px 0;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:740px){main{padding:19px}.cards{grid-template-columns:1fr}.card{padding:17px;gap:9px}code{display:none}.lead{font-size:16px}.brand{font-size:18px}.eyebrow{margin-top:26px}#run{width:100%}.toolbar{gap:16px}th,td{font-size:13px;padding:8px 4px}.name{font-size:11px}nav{gap:11px}.state{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg viewBox="0 0 96 96" width="42" height="42" aria-hidden="true"><g fill="none" stroke-width="10" stroke-linecap="round"><path stroke="#a38bff" d="M10 75 V59 A38 38 0 0 1 86 59 V75"/><path stroke="#61e8ce" d="M26 75 V59 A22 22 0 0 1 70 59 V75"/><path stroke="#ffad69" d="M42 75 V59 A6 6 0 0 1 54 59 V75"/></g></svg>Advisor Bridge</div><nav><a href="https://github.com/chessy795/advisor-bridge#quick-start">Install</a><a href="https://github.com/chessy795/advisor-bridge">GitHub ↗</a></nav></header>
+<p class="eyebrow">Blind comparison &nbsp; / &nbsp; Interactive demo</p>
+<h1>Which fix would you ship?</h1>
+<p class="lead">Two people request the last seat at the same time. The winner’s confirmation gets lost, so they try again. Can you prevent a double booking <em>and</em> return the same confirmation?</p>
+<div class="cards" role="group" aria-label="Pick a candidate">
+<button class="card" aria-pressed="false"><span class="name">Candidate A <span class="dot"></span></span><strong>Lock the checkout</strong><span class="body">Use a mutex on each server. Read the remaining seats, hold the lock until the booking is saved, then unlock.</span><code>lock → read → save</code><span class="state" hidden></span></button>
+<button class="card" aria-pressed="false"><span class="name">Candidate B <span class="dot"></span></span><strong>Remember the request</strong><span class="body">In one serialized transaction, look up the request ID. Return its saved receipt or reserve the seat and save the result.</span><code>request ID + transaction</code><span class="state" hidden></span></button>
+<button class="card" aria-pressed="false"><span class="name">Candidate C <span class="dot"></span></span><strong>Make the update atomic</strong><span class="body">Reserve the seat only if stock is positive. A successful update gets a new receipt. Otherwise return sold out.</span><code>UPDATE … WHERE seats &gt; 0</code><span class="state" hidden></span></button>
+</div>
+<div class="toolbar"><span class="note" id="note" aria-live="polite">Pick an answer, or replay all three.</span><button id="run">Replay the race →</button></div>
+<section id="result" hidden aria-live="polite" tabindex="-1">
+<h2 id="verdict"></h2>
+<table><thead><tr><th>Fix</th><th>Seats sold</th><th>Retry</th><th>Checks</th></tr></thead><tbody></tbody></table>
+<p>Two servers can each hold a local lock. The atomic update keeps the seat unique but forgets who got it. B keeps the decision and its receipt together, so the retry is safe in this replay.</p>
+<details><summary>Inspect the event order</summary><ol></ol></details>
+<p class="note">This is how Council compares competing solutions. Decide what counts as success first, then run the same checks on every answer.</p>
+</section>
+<footer><span>Handwritten examples · Deterministic simulation · No model calls</span><a href="https://github.com/chessy795/advisor-bridge#quick-start">Try it on your own prompt ↗</a></footer>
+</main>
+<script>
+// The schedule is intentionally adversarial. Both local locks can be held at once.
+function replay(method){
+  let seats=1,sold=0;
+  const receipts=new Map(),events=[];
+  function issue(key,observed){
+    if(method==='B'&&receipts.has(key))return receipts.get(key);
+    const stock=method==='A'?observed:seats;
+    if(stock<1)return 'sold out';
+    seats=stock-1;
+    const receipt='receipt '+(++sold);
+    if(method==='B')receipts.set(key,receipt);
+    return receipt;
+  }
+  const a=seats,b=seats;
+  const first=issue('request-1',a);
+  events.push('Server 1 gets '+first+' but its response is lost.');
+  events.push('Server 2 gets '+issue('request-2',b)+'.');
+  const retry=issue('request-1',seats);
+  events.push('Server 1 retries the same request and gets '+retry+'.');
+  return {sold,retry,events,score:Number(sold===1)+Number(first===retry&&sold>0)};
+}
+const $=id=>document.getElementById(id);
+const cards=Array.from(document.querySelectorAll('.card'));
+let choice='',done=false;
+cards.forEach((card,i)=>card.onclick=()=>{
+  choice='ABC'[i];cards.forEach(c=>c.setAttribute('aria-pressed',String(c===card)));
+  $('note').textContent='Your pick is '+choice+'. The same two checks will run on every fix.';
+});
+function append(parent,tag,text){
+ const x=document.createElement(tag);x.textContent=text;parent.append(x);return x
+}
+$('run').onclick=()=>{
+ if(done){location.reload();return}
+ done=true;
+ let best='';
+ cards.forEach((card,i)=>{
+   card.disabled=true;
+   const id='ABC'[i],r=replay(id);
+   const label=card.querySelector('.state');label.hidden=false;
+   label.textContent=r.score+' of 2 checks passed';
+   if(r.score===2){best=id;label.classList.add('pass')}
+   const tr=append(document.querySelector('tbody'),'tr','');
+   for(const col of [id+(choice===id?' · your pick':''),r.sold,r.retry,r.score+'/2'])append(tr,'td',col);
+   append(document.querySelector('ol'),'li',id+' — '+r.events.join(' '));
+ });
+ $('verdict').textContent=best+' passes both checks.'+(choice===best?' You picked it.':'');
+ $('note').textContent='One seat. One repeatable confirmation.';
+ $('run').textContent='Reset demo';$('result').hidden=false;$('result').focus();
+};
+</script></body></html>

@@ -1,0 +1,17 @@
+[
+  {
+    "key": "skills.edge-cases",
+    "neutral": true,
+    "text": "Give the smallest counterexample to the proposed answer. State the expected behavior, the observed behavior if tested, and the cheapest check to distinguish them."
+  },
+  {
+    "key": "skills.measurement",
+    "neutral": true,
+    "text": "Specify the unit of analysis. Look for repeated observations, exclusion rules, changing denominators and missing data. Report uncertainty and limitations."
+  },
+  {
+    "key": "skills.tradeoffs",
+    "neutral": true,
+    "text": "Compare both alternatives under identical constraints. Name a case where the other option wins."
+  }
+]

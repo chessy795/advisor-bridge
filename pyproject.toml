@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "advisor-bridge"
+version = "0.1.0"
+description = "Run the same task through independent CLI agents and compare the results before revealing who wrote them."
+requires-python = ">=3.12"
+readme = "README.md"
+license = "MIT"
+dependencies = []
+keywords = ["mcp", "agents", "council", "claude-code", "antigravity"]
+
+[project.urls]
+Homepage = "https://github.com/chessy795/advisor-bridge"
+Issues = "https://github.com/chessy795/advisor-bridge/issues"
+
+[project.scripts]
+advisor-bridge = "advisor_bridge.__main__:main"
+
+[tool.setuptools]
+packages = ["advisor_bridge"]
+
+[tool.setuptools.package-data]
+advisor_bridge = ["*.html", "*.json", "*.md"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
