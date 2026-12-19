@@ -34,6 +34,16 @@ advisor-bridge status ID_ONE ID_TWO --wait 15
 advisor-bridge inbox
 ```
 
+To hand a task to another agent with a brief and files:
+
+```sh
+advisor-bridge handoff "Fix the race in cache.py" --to claude:opus,agy --brief notes.md --edit cache.py --read README.md
+advisor-bridge launch ID_ONE ID_TWO
+advisor-bridge harnesses
+```
+
+The named files are copied. The originals are never changed. `harnesses` lists each harness, its models and the clearance policy.
+
 Use the actual IDs from the preview. The terminal shows the material before requiring `SEND`. File tasks send approved text snapshots to the worker workspace. The inbox contains local history, including results from other registered hosts.
 
 To let a **trusted** host initiate requests, opt in:
@@ -44,7 +54,7 @@ advisor-bridge install --host codex --allow-launch
 
 In this mode the server relies on the client for permission. The `authorized` field is an assertion by the caller. A client capable of making tool calls could set it itself. Keep host confirmation enabled. Reinstall without the flag to restore preview-only mode.
 
-Each external worker needs its own signed-in CLI. Run `claude auth status --json` or `agy usage --json` locally and inspect the result privately. The bridge checks recognized account output, rejects known API-key overrides, and never substitutes providers. It uses CLI defaults unless you set `ADVISOR_CLAUDE_MODEL` or `ADVISOR_AGY_MODEL` in the host environment. Defaults can change across sessions. Pin model IDs for reproducible comparisons. Unknown CLI versions, restricted accounts, different output formats and missing tools can stop a job. A provider may omit its reported model. Verify your plan and usage independently.
+Each external worker needs its own signed-in CLI. Run `claude auth status --json` or `agy usage --json` locally and inspect the result privately. The bridge checks recognized account output, rejects known API-key overrides, and never substitutes providers. It uses CLI defaults unless you set `ADVISOR_CLAUDE_MODEL` or `ADVISOR_AGY_MODEL` in the host environment, or name a model for one turn. Defaults can change across sessions. Pin model IDs for reproducible comparisons. Unknown CLI versions, restricted accounts, different output formats and missing tools can stop a job. A provider may omit its reported model. Verify your plan and usage independently.
 
 ## The comparison loop
 
@@ -55,8 +65,10 @@ Ask the host to use the **advisor-comparison** MCP prompt or give it the [short 
 | `advisor_council` | Begin, resume and decide a comparison |
 | `advisor_prepare` | Preview a question, study task or follow-up |
 | `advisor_delegate` | Preview isolated edits on named text snapshots |
-| `advisor_launch` | Dispatch one approved turn per provider |
-| `advisor_wait` | Collect replies and receipts, waiting up to 20 seconds per call |
+| `advisor_handoff` | Preview or start a hand-off: task, brief and files, to one or more targets |
+| `advisor_harnesses` | List harnesses, models, limits and the clearance policy |
+| `advisor_launch` | Dispatch up to six approved turns. `retry` relaunches a stopped turn |
+| `advisor_wait` | Collect replies and receipts, waiting up to 50 seconds per call, with progress counts |
 | `advisor_artifacts` | Check file hashes and show proposed edits |
 | `advisor_view` | Browse recent messages and offline snapshots |
 | `advisor_context` | Manage small project-scoped reference records |
@@ -79,6 +91,51 @@ Pass the returned turn IDs to the authorized launcher. The host keeps solving an
 For `opinion`, `solo`, `discovery`, `council` and `tournament`, supply `entry` and `criteria` at the start. Use `status` by case ID. Use `advance` with the current phase when all participants in the pass are done. At host-review and host-revision, include the host's independent entry. Each review or revision is a new, separately approved external assignment. One approval to share a prompt does not grant permission to relay replies. Author labels may be recognizable from content. Keep the original proposals eligible to win.
 
 Record the decision with `finish`, `winner`, `evidence` and `decision`. A tournament requires `scores` covering each candidate. The host supplies measurements. Use `hold` if the evidence is insufficient. Use `list` to resume and `stats` for recorded outcomes. Starting an identical case resumes it. Use a fresh `edition` only for an intentional new trial.
+
+## Hand-off
+
+`advisor_handoff` takes `to`, `task` and optionally `brief`, `files`, `title`, `model` and `authorized`.
+
+- `to` is one target or several separated by commas: a harness (`claude`, `agy`, `codex`, `pi`), `harness:model`, `both`, `all`, or a model from your own list in the settings.
+- `brief` is the handover in plain text. A short brief joins the task. A long one travels as a read-only `brief.md` that the worker reads first.
+- `files` are text snapshots, each `{"name","text","editable"}`.
+- Without `authorized`, or on a preview-only host, the call returns preview IDs and sends nothing. An identical hand-off is never sent twice.
+
+The host assistant writes the brief. The bridge cannot read the host's conversation, so "everything it knows" means what the host puts into the brief and the files. Ask for a complete brief.
+
+A follow-up stays on the model that answered. A turn keeps the model it was previewed with, even if the default changes before launch.
+
+## Settings
+
+Optional. Create `settings.json` in the state directory (`~/.advisor-bridge` by default). Only you edit it. No tool can change it.
+
+```json
+{
+  "clearance": "open",
+  "harnesses": {"codex": true, "pi": true},
+  "models": {"claude": ["opus", "sonnet", "haiku"], "agy": ["your-model-id"]},
+  "pi_provider": "your-signed-in-pi-provider"
+}
+```
+
+- `harnesses` turns the experimental Codex and Pi adapters on. Codex must be signed in with ChatGPT. Pi must have an OAuth sign-in for `pi_provider` (or `ADVISOR_PI_PROVIDER`). API-key routes are refused.
+- `models` lists names you want to write loosely, such as "opus" for `claude:opus`. Any other well-formed model ID after `harness:` is passed to that CLI as written. `ADVISOR_CODEX_MODEL` and `ADVISOR_PI_MODEL` set defaults like the other two.
+- `clearance` is explained next.
+
+## Clearance
+
+Outgoing text is checked on your machine before a preview is stored.
+
+- Something shaped like a credential is always refused: a key prefix, a private key block, or `password: value`. The word "token" alone is fine.
+- Under `strict` (the default), an email address, a local path, a link or a long number in a task or file is refused. In a hand-off brief those spans are masked instead, and the result says so.
+- Under `open`, those softer shapes are sent as written and listed as notes in the preview, and size limits are three times larger.
+- A returned reply is never discarded. It is stored with flags such as `link` or `unexpected-model`. Before a reply is passed to another provider for review, credential shapes are masked, and under `strict` the softer shapes are masked too.
+
+These checks are pattern matches. They miss things. Read the preview.
+
+## Live view
+
+`advisor-bridge inbox` opens a local page. Each run shows one lane per agent with its state, steps, streamed text, time, tokens, changed files and receipt. While a job runs, the worker rewrites a small `live.js` beside the page and the page reloads it. Tool arguments and hidden reasoning are not recorded. A stopped run shows the reason and its partial text.
 
 ## Context and files
 

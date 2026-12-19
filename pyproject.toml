@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "advisor-bridge"
-version = "0.1.0"
-description = "Run the same task through independent CLI agents and compare the results before revealing who wrote them."
+version = "0.2.0"
+description = "Hand the same task and context to other CLI agents, watch them work side by side, and compare the results."
 requires-python = ">=3.12"
 readme = "README.md"
 license = "MIT"
 dependencies = []
-keywords = ["mcp", "agents", "council", "claude-code", "antigravity"]
+keywords = ["mcp", "agents", "council", "handoff", "claude-code", "antigravity", "codex", "pi"]
 
 [project.urls]
 Homepage = "https://github.com/chessy795/advisor-bridge"

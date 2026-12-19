@@ -6,14 +6,14 @@ import json
 import re
 from contextlib import contextmanager
 
-from . import safety as advise
+from . import clearance as cl
+from . import harness as hx
+from .paths import ASSETS
 
 LAYERS = ("preferences", "project", "skills", "materials", "history")
 ID = r"[a-z][a-z0-9_-]{0,48}"
 KEY = rf"(?:{'|'.join(LAYERS)})\.{ID}"
 NEED = re.compile(r"^NEED_CONTEXT\s+(" + KEY + r")\s*\|\s*([^\r\n]{1,170})$", re.M)
-from .paths import ASSETS
-
 SEED = ASSETS / "resources.json"
 
 
@@ -32,13 +32,10 @@ def sha(x):
 
 def text(s, n):
     demand(isinstance(s, str) and 0 < len(s.strip()) <= n, "Empty or excessive context.")
+    cl.outbound(s, 10**7, "context record")
     demand(
-        not advise.BAD.search(s)
-        and not re.search(
-            r"(?i)https?://|[\x00-\x08\x0b-\x1f]|BEGIN .*KEY|/(?:etc|mnt|var|private)/|(?:\.\.[\\/])|(?:\b(?:passphrase|auth|access[_-]?key)\s*[:=])",
-            s.replace("\r", ""),
-        ),
-        "Only cleared, de-identified text. Remove credentials, links and paths.",
+        cl.policy() == "open" or not re.search(r"/(?:etc|mnt|var|private)/|(?:\.\.[\\/])", s),
+        "Strict clearance: remove system paths from this context record.",
     )
     return s.replace("\r\n", "\n").strip()
 
@@ -65,10 +62,7 @@ def card(x):
     demand(isinstance(key, str) and re.fullmatch(KEY, key), "Expected layer.short-name.")
     audience = x.get("audience", "both")
     neutral = x.get("neutral", False)
-    demand(
-        audience in ("both", "agy", "claude") and type(neutral) == bool,
-        "Bad audience or neutrality.",
-    )
+    demand(audience in ("both", *hx.REG) and type(neutral) == bool, "Bad audience or neutrality.")
     demand(
         not neutral or (audience == "both" and not key.startswith("history.")),
         "Blind material must be neutral, shared and outside history.",
@@ -94,7 +88,7 @@ def allowed(x, provider, lane):
 def operate(c, project, action="status", records=None, keys=None, provider=None, blind=False):
     old = catalog(c, project)
     demand(action in ("status", "read", "sync", "remove", "requests"), "Unknown context action.")
-    demand(provider in ("agy", "claude", None) and type(blind) == bool, "Bad context filter.")
+    demand(provider in (*hx.REG, None) and type(blind) == bool, "Bad context filter.")
     keys = keys or []
     demand(
         isinstance(keys, list)
@@ -359,33 +353,6 @@ def extra(hint, lane):
     )
 
 
-def reads(raw, staged):
-    names = set()
-    for line in raw.splitlines():
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(r, dict):
-            continue
-        tools = []
-        if r.get("type") == "assistant":
-            tools = [
-                (v.get("name"), v.get("input"))
-                for v in (r.get("message") or {}).get("content", [])
-                if isinstance(v, dict) and v.get("type") == "tool_use"
-            ]
-        info = (r.get("step_update") or {}).get("tool_info") or {}
-        tools.append((info.get("name"), info.get("parameters")))
-        for name, params in tools:
-            if str(name).lower() not in ("read", "view_file", "read_file", "grep", "grep_search"):
-                continue
-            names.update(
-                k for k in re.findall(r"ctx-[a-z0-9_.-]+\.txt", encode(params)) if k in staged
-            )
-    return sorted(names)
-
-
 @contextmanager
 def mount(path, staged):
     written = {}
@@ -405,7 +372,7 @@ def mount(path, staged):
                 p.is_symlink()
                 or not p.is_file()
                 or p.stat().st_nlink != 1
-                or p.stat().st_size > 120000
+                or p.stat().st_size > 400000
             ):
                 bad = True
                 continue

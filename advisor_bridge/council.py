@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import string
 import time
 
 from . import parallel_pass as pp
@@ -19,7 +20,11 @@ DEFAULT = {
     "measurable": "tournament",
     "open": "discovery",
 }
-BUDGET = dict(solo=0, opinion=1, parallel=2, council=6, tournament=6, discovery=2)
+
+
+def budget(d):
+    # One assignment per solver and pass. Council and tournament have three passes.
+    return len(d["providers"]) * (3 if d["mode"] in ("council", "tournament") else 1)
 
 
 def check(condition, why):
@@ -114,7 +119,7 @@ def stage(b, c, d, phase):
         spec = dict(task=task, files=files, context=d["context"], council=d["id"], round=phase)
         b.cx.prepare(c, spec, who, task)
         packet = b.encode(spec)
-        key = b.digest(b.encode([b.cli.MODELS[who], None, packet]))[:20]
+        key = b.digest(b.encode([b.hx.MODELS[who], None, packet]))[:20]
         now = int(time.time())
         c.execute(
             "INSERT INTO turn VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -128,7 +133,7 @@ def stage(b, c, d, phase):
                 task,
                 packet,
                 b.jobs.INSTRUCTION,
-                b.cli.MODELS[who],
+                b.hx.MODELS[who],
                 "preview",
                 None,
                 None,
@@ -175,19 +180,21 @@ def create(b, c, k):
         )
     blind = k.get("blind", False)
     check(type(blind) is bool, "Use a boolean blind flag.")
-    ctx = (
-        pp.shared(b, c, project, k.get("only"), blind)
-        if live
-        else b.cx.plan(c, project, "agy", True, k.get("only"))
-    )
     providers = (
         []
         if mode == "solo"
         else [k.get("reviewer", "claude")]
         if mode == "opinion"
-        else ["agy", "claude"]
+        else k.get("solvers") or ["agy", "claude"]
     )
-    check(set(providers) <= set(b.PROVIDERS), "Unknown reviewer")
+    check(isinstance(providers, list), "Unknown reviewer")
+    if providers:
+        providers = b.hx.expand(providers)
+    ctx = (
+        pp.shared(b, c, project, k.get("only"), blind, providers)
+        if live
+        else b.cx.plan(c, project, "agy", True, k.get("only"))
+    )
     signature = dict(
         mode=mode,
         providers=providers,
@@ -206,13 +213,14 @@ def create(b, c, k):
     key = b.digest(b.encode(signature))[:18]
     if c.execute("SELECT 1 FROM ab_council WHERE id=?", (key,)).fetchone():
         return get(c, key)
-    labels = list("ABC")
+    names = ["host", "agy", "claude"] + [p for p in providers if p not in ("agy", "claude")]
+    labels = list(string.ascii_uppercase[: len(names)])
     secrets.SystemRandom().shuffle(labels)
     d = dict(
         signature,
         id=key,
         title=b.clean(k.get("title", "Council"), 100),
-        labels=dict(zip(["host", "agy", "claude"], labels)),
+        labels=dict(zip(names, labels)),
         jobs={},
         phase="decide",
         owner=b.HOST,
@@ -261,7 +269,8 @@ def collect(b, c, d):
             )
             if changes:
                 answer += "\n\nProposed edits\n" + "\n".join(v["diff"] for v in changes.values())
-        d[phase][tag(d, who, phase == "revision")] = anon(b, answer)
+        # A kept reply may hold a link or a path. Mask it before another provider reads it.
+        d[phase][tag(d, who, phase == "revision")] = anon(b, b.cl.scrub(answer)[: b.cl.cap(24000)])
     if d["mode"] == "opinion":
         d["phase"] = "decide"
     elif phase == "draft":
@@ -322,7 +331,7 @@ def present(b, c, d):
         "phase": phase,
         "title": d["title"],
         "criteria": d["criteria"],
-        "max_external_calls": BUDGET[d["mode"]],
+        "max_external_calls": budget(d),
         "prepared": sum(len(x) for x in d["jobs"].values()),
         "board": str(b.ROOT / "councils" / (d["id"] + ".html")),
     }
@@ -496,7 +505,7 @@ def run(b, action, **k):
 
 def board(b, c, d, answer):
     folder = b.ROOT / "councils"
-    folder.mkdir(exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     # Author key is added only after a decision. Never expose it in hidden HTML.
     pub = {
         k: d[k]
@@ -568,13 +577,16 @@ def definition(b):
         },
         mode={"type": "string", "enum": ["auto", *MODES]},
         need={"type": "string", "enum": list(DEFAULT)},
-        reviewer={"type": "string", "enum": ["agy", "claude"]},
+        reviewer=b.ONE,
+        solvers={
+            "type": "array",
+            "items": b.ONE,
+            "description": "Harnesses that solve. Default agy and claude. See advisor_harnesses.",
+        },
         edition=S,
         phase=S,
         only={"type": "array", "items": S},
-        files=next(t for t in b.TOOLS if t["name"] == "advisor_delegate")["inputSchema"][
-            "properties"
-        ]["files"],
+        files=b.FILES,
         evidence=S,
         decision=S,
         measurement=S,

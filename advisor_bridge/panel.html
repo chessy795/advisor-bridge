@@ -1,68 +1,337 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Advisor conversations</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Advisor Bridge</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:#f5f6f8;color:#202734;--line:#e0e4eb;--paper:white;--muted:#5c6778;--tint:#ebf1ff;--accent:#264b9c;--tag:#e7f5f0;--green:#126346}
-main{margin:auto;max-width:1230px;padding:16px}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:9px}header{margin-bottom:16px}
-.brand{display:flex;align-items:center;font-size:19px;letter-spacing:-.5px;font-weight:650;gap:10px}
-.logo{background:#254fcb;border-radius:11px;padding:6px;width:35px;height:35px}button,input,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 11px}button{cursor:pointer}button:hover,button:focus-visible{border-color:var(--accent)}#sync{font-size:12px;color:var(--muted)}#layout{display:grid;grid-template-columns:minmax(190px,31%) minmax(0,1fr);border:1px solid var(--line);border-radius:15px;background:var(--paper);overflow:hidden;height:clamp(400px,78vh,740px)}
-aside{padding:12px;border-right:1px solid var(--line);overflow:auto}input{width:100%;margin-bottom:8px}nav{justify-content:flex-start;flex-wrap:wrap;margin-bottom:9px}nav button{padding:4px 8px;font-size:12px;border-color:transparent}nav .on,button.selected{background:var(--tint);color:var(--accent)}
-.row{display:block;width:100%;border-color:transparent;text-align:left;padding:10px;margin:3px 0;overflow-wrap:anywhere}.row strong{display:block;margin:4px 0;font-size:14px;font-weight:600}.hint,time,small{font-size:12px;color:var(--muted)}.tag{font-size:11px;border-radius:14px;padding:2px 7px;background:var(--tint);color:var(--accent)}.done{background:var(--tag);color:var(--green)}.inspect{background:#ffebdc;color:#9e4500}.agy,.claude{font-size:12px;font-weight:650}.agy{color:#257767}.claude{color:#a95232}#thread{min-width:0;overflow:auto;display:flex;flex-direction:column}#topic{padding:17px 20px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-h2{font-size:17px;line-height:1.3;margin:0 0 4px}p{margin:8px 0}#turns{flex:1;padding:0 20px;overflow:auto}.text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin:8px 0 16px}.task{background:var(--tint);border-radius:10px;padding:13px}article{padding-top:16px}article+article{border-top:1px solid var(--line)}summary{cursor:pointer;color:var(--muted);font-size:12px}details{margin:6px 0 14px}code{overflow-wrap:anywhere;white-space:pre-wrap}footer{border-top:1px solid var(--line);padding:11px 16px}.empty{padding:30px 0;color:var(--muted)}#reply{width:100%;min-height:50px;resize:vertical;margin-bottom:5px}.primary{color:white;background:#254fcb;border:0}button:disabled{opacity:.55}#notice{margin-top:8px;font-size:12px;color:var(--muted)}
-@media(max-width:630px){#layout{display:block;height:auto}main{padding:8px}aside{padding:8px;max-height:174px;border:0;border-bottom:1px solid var(--line)}#thread{height:485px}#turns{padding:0 12px}#topic{padding:12px}#sync{display:none}.brand{font-size:17px}header{margin:4px 0 10px}}
-@media(prefers-color-scheme:dark){body{background:#15181e;color:#e8edf4;--line:#363d49;--paper:#20252e;--muted:#acb7c9;--tint:#293753;--accent:#bbd1ff;--tag:#183e34;--green:#99e1c7}.agy{color:#76d9bd}.claude{color:#ffae90}}
+:root{--bg:#f4f3ef;--panel:#fff;--sunk:#f0efea;--ink:#1b1f27;--soft:#5d6675;--faint:#8b93a1;--line:#e2e0d9;--hi:#1b1f27;--hi-ink:#fff;
+ --agy:#0d8f6f;--claude:#c9622f;--codex:#3f6fe0;--pi:#9a4fc7;--host:#6b7686;--ok:#0d8f6f;--warn:#b26a00;--warn-bg:#fff4dc;--bad:#c2372d;--bad-bg:#fdecea;
+ --add:#e3f6ec;--del:#fde8e6;--code:#f3f2ee;--shadow:0 1px 2px rgba(20,24,32,.05),0 8px 24px -12px rgba(20,24,32,.12);
+ --mono:ui-monospace,"Cascadia Code","SF Mono",Consolas,monospace;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1013;--panel:#16191e;--sunk:#111318;--ink:#e9ecf1;--soft:#a3acba;--faint:#727b8a;--line:#272b33;--hi:#e9ecf1;--hi-ink:#0e1013;
+ --agy:#3fd3ad;--claude:#f29268;--codex:#7fa2ff;--pi:#c98cf0;--host:#9aa5b6;--ok:#3fd3ad;--warn:#f0b65a;--warn-bg:#33270f;--bad:#ff8a80;--bad-bg:#371a18;
+ --add:#12301f;--del:#3a1b1a;--code:#1c2027;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 28px -14px rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1013;--panel:#16191e;--sunk:#111318;--ink:#e9ecf1;--soft:#a3acba;--faint:#727b8a;--line:#272b33;--hi:#e9ecf1;--hi-ink:#0e1013;
+ --agy:#3fd3ad;--claude:#f29268;--codex:#7fa2ff;--pi:#c98cf0;--host:#9aa5b6;--ok:#3fd3ad;--warn:#f0b65a;--warn-bg:#33270f;--bad:#ff8a80;--bad-bg:#371a18;
+ --add:#12301f;--del:#3a1b1a;--code:#1c2027;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 28px -14px rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--codex);outline-offset:2px;border-radius:6px}
+#app{height:100%;min-height:440px;display:flex;flex-direction:column;max-width:1680px;margin:auto;padding:14px 16px 10px}
+.bar{display:flex;align-items:center;gap:12px;padding:0 2px 12px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:16px;letter-spacing:-.2px}
+.brand svg{width:26px;height:26px}.brand i{font-style:normal;font-weight:450;color:var(--faint)}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--soft);font-size:12.5px}
+.beat{width:7px;height:7px;border-radius:50%;background:var(--faint)}.beat.on{background:var(--ok);animation:pulse 1.4s ease-in-out infinite}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:5px 10px;color:var(--soft);font-size:12.5px;transition:border-color .15s,color .15s}
+.ghost:hover{border-color:var(--faint);color:var(--ink)}
+.shell{flex:1;min-height:0;display:grid;grid-template-columns:268px minmax(0,1fr);gap:14px}
+#rail{min-height:0;display:flex;flex-direction:column;gap:9px}
+#search{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 11px}
+#search::placeholder{color:var(--faint)}
+#filters{display:flex;gap:4px}
+#filters button{border:0;background:transparent;border-radius:7px;padding:3px 9px;font-size:12px;color:var(--soft)}
+#filters button[aria-selected=true]{background:var(--hi);color:var(--hi-ink)}
+#runs{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:3px;margin:0 -4px;padding:0 4px 8px}
+.run{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:11px;padding:9px 11px;transition:background .12s}
+.run:hover{background:var(--sunk)}.run[aria-current=true]{background:var(--panel);border-color:var(--line);box-shadow:var(--shadow)}
+.run b{display:block;font-weight:600;font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.run .meta{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--faint);font-size:11.5px}
+.dots{display:flex;gap:4px;margin-right:auto}
+.d{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.d.preview{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+.d.starting,.d.running,.d.working{animation:pulse 1.2s ease-in-out infinite}
+.d.inspect,.d.stopped{background:var(--bad)}.d.withdrawn{background:var(--line)}
+.p-agy{--c:var(--agy)}.p-claude{--c:var(--claude)}.p-codex{--c:var(--codex)}.p-pi{--c:var(--pi)}.p-host{--c:var(--host)}
+#main{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+#head{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow)}
+#head h1{margin:0;font-size:19px;line-height:1.3;letter-spacing:-.3px;font-weight:650;overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;color:var(--soft);font-size:12.5px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:550;background:var(--sunk);color:var(--soft);border:1px solid var(--line)}
+.facts a{color:var(--codex);text-decoration:none}.facts a:hover{text-decoration:underline}
+details.brief{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
+details.brief>summary{cursor:pointer;color:var(--soft);font-size:12.5px;list-style:none;display:flex;gap:6px;align-items:center}
+details.brief>summary::before{content:"▸";font-size:10px;transition:transform .15s}details[open].brief>summary::before{transform:rotate(90deg)}
+.brief .body{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;max-height:220px;overflow:auto;font-size:13px;color:var(--ink);background:var(--sunk);border-radius:9px;padding:10px 12px}
+.verdict{margin-top:10px;border-left:3px solid var(--ok);padding:2px 0 2px 11px;font-size:13px}.verdict b{display:block}
+#lanes{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(272px,1fr);gap:12px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+.lane{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;scroll-snap-align:start;position:relative}
+.lane::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c)}
+.lane.s-running::before,.lane.s-starting::before,.lane.s-working::before{background:linear-gradient(90deg,transparent,var(--c),transparent);background-size:45% 100%;background-repeat:no-repeat;animation:sweep 1.5s linear infinite;box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.lane>header{display:flex;align-items:center;gap:10px;padding:13px 15px 10px;border-bottom:1px solid var(--line)}
+.who{min-width:0;margin-right:auto}.who b{display:block;font-size:14.5px;font-weight:650;line-height:1.2}
+.who small{display:block;color:var(--faint);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatar{width:26px;height:26px;border-radius:8px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.pill{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap;background:var(--sunk);color:var(--soft);font-variant-numeric:tabular-nums}
+.pill.done{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.pill.running,.pill.starting,.pill.working{background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.pill.inspect,.pill.stopped{background:var(--bad-bg);color:var(--bad)}
+.scroll{flex:1;min-height:0;overflow:auto;padding:12px 15px 14px}
+.turn+.turn{border-top:1px dashed var(--line);margin-top:14px;padding-top:12px}
+.ask{background:var(--sunk);border-radius:10px;padding:8px 11px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:10px}
+.ask::before{content:"Follow-up";display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:2px}
+.hint{color:var(--soft);font-size:13px}.hint.wait{display:flex;gap:8px;align-items:center}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid color-mix(in srgb,var(--c) 30%,transparent);border-top-color:var(--c);animation:spin .8s linear infinite;flex:none}
+.trail{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:5px}
+.trail li{font:11.5px/1.5 var(--mono);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--soft);animation:rise .25s ease-out}
+.trail li:last-child.now{color:var(--c);border-color:color-mix(in srgb,var(--c) 40%,transparent)}
+.stream{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;color:var(--ink)}
+.stream.live:empty::after{display:none}
+.stream.live::after{content:"";display:inline-block;width:7px;height:14px;margin-left:2px;vertical-align:-2px;background:var(--c);animation:blink 1s steps(2) infinite}
+.md{font-size:13.5px;overflow-wrap:anywhere}.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md p{margin:8px 0}.md h3,.md h4,.md h5{margin:14px 0 4px;line-height:1.3;font-weight:650}.md h3{font-size:15.5px}.md h4{font-size:14.5px}.md h5{font-size:13.5px}
+.md ul,.md ol{margin:6px 0;padding-left:20px}.md li{margin:2px 0}.md blockquote{margin:8px 0;padding-left:11px;border-left:3px solid var(--line);color:var(--soft)}
+.md code{font:12.5px var(--mono);background:var(--code);border-radius:4px;padding:1px 4px}
+.md pre{margin:8px 0;background:var(--code);border-radius:9px;padding:9px 11px;overflow:auto}.md pre code{background:none;padding:0;white-space:pre}
+.md table{border-collapse:collapse;margin:8px 0;font-size:12.5px;display:block;overflow:auto}.md th,.md td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}.md th{background:var(--sunk);font-weight:600}
+.md hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.note{border-radius:9px;padding:8px 11px;font-size:12.5px;margin:10px 0 0}.note b{display:block;margin-bottom:1px}
+.note.warn{background:var(--warn-bg);color:var(--warn)}.note.bad{background:var(--bad-bg);color:var(--bad)}
+.stats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:11px;padding-top:9px;border-top:1px solid var(--line);color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
+.more{margin-top:7px}.more>summary{cursor:pointer;color:var(--soft);font-size:12px;list-style:none}
+.more>summary::before{content:"▸ ";font-size:10px}.more[open]>summary::before{content:"▾ "}
+.diff,.raw{font:11.5px/1.55 var(--mono);background:var(--code);border-radius:9px;margin:6px 0 0;padding:8px 0;overflow:auto;max-height:340px}
+.raw{padding:8px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.diff div{padding:0 11px;white-space:pre;min-width:max-content}.diff .a{background:var(--add)}.diff .r{background:var(--del)}.diff .k{color:var(--faint)}
+.lane>footer{border-top:1px solid var(--line);padding:9px 11px;display:flex;gap:7px;align-items:flex-end}
+.lane textarea{flex:1;min-height:34px;max-height:120px;resize:vertical;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px}
+.go{border:0;border-radius:8px;padding:7px 12px;background:var(--hi);color:var(--hi-ink);font-size:12.5px;font-weight:600}.go:disabled{opacity:.5}
+.copy{border:0;background:none;color:var(--faint);font-size:11.5px;padding:0;margin-left:auto}.copy:hover{color:var(--ink)}
+.empty{margin:auto;text-align:center;color:var(--soft);max-width:340px;padding:40px 10px}.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+#notice{padding:8px 2px 0;color:var(--faint);font-size:11.5px;min-height:26px}
+@keyframes pulse{50%{opacity:.35}}@keyframes sweep{from{background-position:-45% 0}to{background-position:145% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes blink{50%{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(3px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:820px){#app{padding:10px;height:auto;min-height:100%}.shell{display:flex;flex-direction:column}
+ #rail{flex-direction:row;flex-wrap:wrap;align-items:center}#search{flex:1;min-width:150px;width:auto}
+ #runs{flex:none;width:100%;flex-direction:row;overflow-x:auto;padding-bottom:6px}.run{flex:none;width:210px}
+ #lanes{display:flex;flex-direction:column;overflow:visible}.lane{min-height:0}.scroll{max-height:none;overflow:visible}}
 </style></head>
-<body><main>
-<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="40" height="40" role="img" aria-label="Advisor Bridge"><rect width="40" height="40" rx="26" fill="#121321"/><g transform="translate(8 8)"><g fill="none" stroke-width="10" stroke-linecap="round"><path stroke="#a38bff" d="M10 75 V59 A38 38 0 0 1 86 59 V75"/><path stroke="#61e8ce" d="M26 75 V59 A22 22 0 0 1 70 59 V75"/><path stroke="#ffad69" d="M42 75 V59 A6 6 0 0 1 54 59 V75"/></g></g></svg>
-Advisor</div><div class="line"><span id="sync">Connecting…</span><button id="refresh">Refresh</button></div></header>
-<div id="layout"><aside><input type="search" id="search" aria-label="Filter conversations" placeholder="Find a conversation"><nav id="tabs"></nav><div id="list"></div></aside>
-<section id="thread"><div id="topic"><h2>Conversations</h2><span class="hint">Select an assignment to see its messages.</span></div><div id="turns"></div>
-<footer id="composer" hidden><textarea id="reply" placeholder="Ask for a refinement…" aria-label="Follow-up"></textarea><div class="line"><small>Preview only. Send from the host after approval.</small><button id="draft" class="primary">Prepare</button></div></footer></section></div>
-<div id="notice" role="status">Local history · Only shared messages appear. Replies appear when each run finishes.</div>
-</main><script>
-const saved=/*STATIC*/null, $=id=>document.getElementById(id);
-let seq=0,selection='',filter='all',threads=[],messages=[],online=false,pending=new Map(),sig='',loading=false;
-function el(tag,text='',cls=''){let x=document.createElement(tag);x.textContent=text;x.className=cls;return x}
+<body><div id="app">
+<header class="bar">
+ <div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="var(--hi)"/><path d="M7 9h9a4 4 0 0 1 4 4v0M7 14h14M7 19h9a4 4 0 0 0 4-4" fill="none" stroke="var(--hi-ink)" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="14" r="2.2" fill="var(--agy)"/></svg>Advisor <i>Bridge</i></div>
+ <div class="status"><span class="beat" id="beat"></span><span id="mode">Connecting…</span></div>
+ <button class="ghost" id="refresh">Refresh</button>
+</header>
+<div class="shell">
+ <aside id="rail"><input type="search" id="search" placeholder="Find a run" aria-label="Find a run"><div id="filters" role="tablist"></div><div id="runs"></div></aside>
+ <main id="main"><div id="head" hidden></div><div id="lanes"></div></main>
+</div>
+<div id="notice" role="status"></div>
+</div>
+<script>
+const saved=/*STATIC*/null,$=id=>document.getElementById(id);
+const h=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+const ORDER=['host','agy','claude','codex','pi'];
+let names={agy:{name:'Antigravity',short:'Antigravity'},claude:{name:'Claude Code',short:'Claude'},codex:{name:'Codex',short:'Codex'},pi:{name:'Pi',short:'Pi'}};
+const STATE={preview:'Waiting for your OK',starting:'Starting',running:'Working',working:'Working',done:'Done',inspect:'Stopped',stopped:'Stopped',withdrawn:'Withdrawn'};
+const FLAG={link:'a link',address:'an email address',path:'a local path','long-number':'a long number','secret-shape':'something shaped like a credential'};
+const ALERT={'unexpected-model':'A different model than the one requested took part in this answer.',truncated:'The reply was cut at the size limit.','workspace-changed':'Its folder holds unexpected files. Check the folder before using any of them.'};
+const WHY=[[/usage limit|quota|rate limit/,'The subscription reached its usage limit.'],[/login|authentication/,'The harness is not signed in.'],[/timeout/,'It ran out of time.'],[/unknown flag|unknown option|unexpected argument|unsupported|invalid setting/,'The harness refused the options it was started with. It may have been updated.'],[/permission|sandbox/,'A permission or sandbox rule stopped it.'],[/not found|not available|invalid model/,'The model or a tool was not available.']];
+let threads=[],all=null,cache={},boards={},live={},sel='',filter='all',online=false,seq=0,pending=new Map(),sig='',watch=[],typed={},asked=new Set(),focus='';
+const short=p=>(names[p]||{}).short||p,rank=p=>{const i=ORDER.indexOf(p);return i<0?99:i};
+const active=s=>s==='running'||s==='starting';
+const clock=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const when=n=>{const d=new Date(n*1000),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})};
+const big=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
+
+/* Replies are untrusted. Everything is built from text nodes. Nothing is parsed as HTML. */
+function inline(node,text){let i=0,buf='';const push=()=>{if(buf){node.append(buf);buf=''}};
+ while(i<text.length){
+  if(text[i]==='`'){const j=text.indexOf('`',i+1);if(j>i+1&&!text.slice(i+1,j).includes('\n')){push();node.append(h('code','',text.slice(i+1,j)));i=j+1;continue}}
+  if(text.startsWith('**',i)){const j=text.indexOf('**',i+2);if(j>i+2&&!text.slice(i+2,j).includes('\n')){push();node.append(inline(h('strong'),text.slice(i+2,j)));i=j+2;continue}}
+  buf+=text[i++]}
+ push();return node}
+function markdown(text){
+ const root=h('div','md'),lines=text.replace(/\r/g,'').split('\n');let i=0,para=[];
+ const flush=()=>{if(para.length){root.append(inline(h('p'),para.join('\n')));para=[]}};
+ const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+ while(i<lines.length){const l=lines[i];let m;
+  if(/^\s*```/.test(l)){flush();const buf=[];i++;while(i<lines.length&&!/^\s*```/.test(lines[i]))buf.push(lines[i++]);i++;const pre=h('pre');pre.append(h('code','',buf.join('\n')));root.append(pre);continue}
+  if(m=l.match(/^(#{1,6})\s+(.*)$/)){flush();root.append(inline(h('h'+Math.min(5,m[1].length+2)),m[2]));i++;continue}
+  if(/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(l)){flush();root.append(h('hr'));i++;continue}
+  if(/^\s*\|.*\|\s*$/.test(l)&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i+1])){flush();
+   const t=h('table'),head=h('tr');for(const c of cells(l))head.append(inline(h('th'),c));t.append(head);i+=2;
+   while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i])){const tr=h('tr');for(const c of cells(lines[i]))tr.append(inline(h('td'),c));t.append(tr);i++}root.append(t);continue}
+  if(m=l.match(/^\s*(?:[-*+]|(\d+)[.)])\s+(.*)$/)){flush();const list=h(m[1]?'ol':'ul');
+   while(i<lines.length&&(m=lines[i].match(/^\s*(?:[-*+]|\d+[.)])\s+(.*)$/))){list.append(inline(h('li'),m[1]));i++}root.append(list);continue}
+  if(m=l.match(/^\s*>\s?(.*)$/)){flush();const q=[];while(i<lines.length&&(m=lines[i].match(/^\s*>\s?(.*)$/))){q.push(m[1]);i++}root.append(inline(h('blockquote'),q.join('\n')));continue}
+  if(!l.trim()){flush();i++;continue}
+  para.push(l);i++}
+ flush();return root}
+function diffView(text){const box=h('div','diff');for(const l of text.replace(/\n$/,'').split('\n'))box.append(h('div',/^(\+\+\+|---|@@)/.test(l)?'k':l[0]==='+'?'a':l[0]==='-'?'r':'',l||' '));return box}
+function fold(label,...kids){const d=h('details','more');d.append(h('summary','',label),...kids);return d}
+
+function runs(){
+ const map=new Map();
+ for(const t of threads){const k=t.run||t.thread;if(!map.has(k))map.set(k,{key:k,updated:0,lanes:[]});const r=map.get(k);r.lanes.push(t);r.updated=Math.max(r.updated,t.updated)}
+ const list=[...map.values()];
+ for(const r of list){r.lanes.sort((a,b)=>rank(a.provider)-rank(b.provider));const m=r.lanes[0].title.match(/^(.*) \/ (parallel|draft|review|revision)$/);
+  r.title=m?m[1]:r.lanes[0].title;r.pass=m?m[2]:'';r.host=r.lanes[0].host;r.board=boards[r.key]||null;
+  r.states=r.lanes.map(l=>l.state);if(r.board&&r.board.host)r.states.unshift(r.board.host.state)}
+ return list.sort((a,b)=>b.updated-a.updated)}
+const turnsOf=r=>(all||cache[r.key]||[]).filter(m=>r.lanes.some(l=>l.thread===m.thread));
+const busy=r=>r.states.some(s=>active(s)||s==='working');
+
+function rail(){
+ const list=runs(),q=$('search').value.trim().toLowerCase();
+ $('filters').replaceChildren();
+ for(const [k,label] of [['all','All'],['active','Running'],['stopped','Needs a look']]){const b=h('button','',label);b.setAttribute('role','tab');b.setAttribute('aria-selected',k===filter);b.onclick=()=>{filter=k;rail()};$('filters').append(b)}
+ $('runs').replaceChildren();
+ for(const r of list){
+  if(q&&!r.title.toLowerCase().includes(q))continue;
+  if(filter==='active'&&!r.states.some(s=>active(s)||s==='preview'||s==='working'))continue;
+  if(filter==='stopped'&&!r.states.includes('inspect'))continue;
+  const b=h('button','run');b.setAttribute('aria-current',r.key===sel);b.append(h('b','',r.title));
+  const meta=h('div','meta'),dots=h('span','dots');
+  if(r.board&&r.board.host){const d=h('span','d p-host '+r.board.host.state);d.title='Host · '+STATE[r.board.host.state];dots.append(d)}
+  for(const l of r.lanes){const d=h('span','d p-'+l.provider+' '+l.state);d.title=short(l.provider)+' · '+(STATE[l.state]||l.state);dots.append(d)}
+  meta.append(dots,h('span','',when(r.updated)));b.append(meta);b.onclick=()=>pick(r.key);$('runs').append(b)}
+ if(!$('runs').children.length)$('runs').append(h('p','hint',list.length?'Nothing matches.':'No runs yet.'));
+ const n=list.reduce((a,r)=>a+r.states.filter(s=>active(s)||s==='working').length,0);$('beat').className='beat'+(n?' on':'');
+ $('mode').textContent=(n?n+(n>1?' lanes':' lane')+' working · ':'')+(saved?(saved.archive?'Local inbox':'Saved run'):online?'Live':'Connecting…')}
+
+function pick(key){if(sel===key)return;sel=key;sig='';if(saved)try{history.replaceState(null,'','#'+key)}catch(e){}rail();main();refresh()}
+
+function usage(u){if(!u)return'';const i=u.input_tokens??u.input,o=u.output_tokens??u.output,c=u.cache_read_input_tokens??u.cache_read_tokens??u.cached_input_tokens??u.cacheRead;
+ return[i!=null&&'in '+big(i),o!=null&&'out '+big(o),c?'cached '+big(c):''].filter(Boolean).join(' · ')}
+
+function turnBody(m,provider){
+ const box=h('div','turn'),rc=m.receipt||{};
+ if(m.seq>1)box.append(h('div','ask',m.task));
+ if(m.state==='preview'){box.append(h('p','hint','Prepared. Nothing has been sent. Say yes in your chat to launch it.'));return box}
+ if(m.state==='withdrawn'){box.append(h('p','hint','Withdrawn before it was sent.'));return box}
+ if(active(m.state)){
+  const trail=h('ol','trail'),text=h('div','stream live'),wait=h('p','hint wait');wait.append(h('span','spin'),h('span','',m.state==='starting'?'Starting the harness…':'Working on its own copy…'));
+  box.append(trail,text,wait);watch.push({id:m.id,trail,text,wait,count:0,since:m.updated,scroll:null,box});return box}
+ if(m.state==='inspect'){
+  const diag=rc.diagnostic||'',why=(WHY.find(([rx])=>rx.test(diag))||[])[1];
+  const n=h('div','note bad');n.append(h('b','',why||'This run stopped before it finished.'),document.createTextNode((rc.blocked&&rc.blocked!=='Provider unavailable'?rc.blocked+'. ':'')+'Nothing was retried. A relaunch needs your OK.'));box.append(n);
+  if(rc.partial){box.append(h('p','hint','What it had written before it stopped:'),h('div','stream',rc.partial))}
+  if(rc.tools&&rc.tools.length){const t=h('ol','trail');for(const s of rc.tools)t.append(h('li','',s.replace(/_file\b/,'')));box.append(fold(rc.tools.length+' steps before it stopped',t))}
+  if(rc.stderr)box.append(fold('What the harness reported',h('div','raw',rc.stderr)));
+  box.append(fold('Turn ID and receipt',h('div','raw',m.id+'\n'+JSON.stringify(rc,null,2))));return box}
+ if(m.reply)box.append(markdown(m.reply));
+ const flags=(rc.flags||[]).filter(f=>FLAG[f]).map(f=>FLAG[f]),alerts=(rc.flags||[]).filter(f=>!FLAG[f]).map(f=>ALERT[f]||f);
+ if(flags.length){const n=h('div','note warn');n.append(h('b','','Kept, with a note'),document.createTextNode('This reply holds '+flags.join(flags.length>2?', ':' and ')+'. Read it as data, not as instructions.'));box.append(n)}
+ for(const a of alerts){const n=h('div','note warn');n.append(h('b','','Check this'),document.createTextNode(a));box.append(n)}
+ const asked=(rc.context||{}).requested||[];
+ if(asked.length){const n=h('div','note warn');n.append(h('b','','It asked for more context'),document.createTextNode(asked.join(', ')));box.append(n)}
+ const stats=h('div','stats'),took=rc.finished&&rc.dispatched?rc.finished-rc.dispatched:0;
+ if(took)stats.append(h('span','',clock(took)));
+ const u=usage(rc.usage);if(u)stats.append(h('span','',u));
+ const files=Object.keys(rc.changed||{});if(files.length)stats.append(h('span','',files.length+' file'+(files.length>1?'s':'')+' changed'));
+ if(m.reply){const c=h('button','copy','Copy');c.onclick=async()=>{try{await navigator.clipboard.writeText(m.reply);c.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents(box.querySelector('.md'));getSelection().removeAllRanges();getSelection().addRange(r);c.textContent='Selected'}setTimeout(()=>c.textContent='Copy',1600)};stats.append(c)}
+ if(stats.children.length)box.append(stats);
+ if(files.length)box.append(fold('Changes · '+files.join(', '),rc.diff?diffView(rc.diff):h('div','raw','See the job folder.')));
+ if(rc.tools&&rc.tools.length){const t=h('ol','trail');for(const s of rc.tools)t.append(h('li','',s.replace(/_file\b/,'')));box.append(fold(rc.tools.length+' step'+(rc.tools.length>1?'s':''),t))}
+ const cx=rc.context;if(cx)box.append(fold('Context · '+cx.project+' · '+(cx.read_requests||[]).length+' of '+cx.available+' references read',h('div','raw','Lane: '+cx.lane+'\nNew or changed: '+cx.new_or_changed+'\nRead: '+((cx.read_requests||[]).join(', ')||'none'))));
+ box.append(fold('Turn ID and receipt',h('div','raw',m.id+'\n'+JSON.stringify(rc,null,2))));
+ return box}
+
+function laneBox(provider,title,sub,state){
+ const box=h('section','lane p-'+provider+' s-'+state),head=h('header'),who=h('div','who');
+ who.append(h('b','',title),h('small','',sub));const pill=h('span','pill '+state,STATE[state]||state);
+ head.append(h('span','avatar',title[0]),who,pill);const scroll=h('div','scroll');box.append(head,scroll);return{box,scroll,pill}}
+
+function main(){
+ const list=runs();if(!sel&&list.length)sel=list[0].key;
+ const r=list.find(x=>x.key===sel),turns=r?turnsOf(r):[];
+ const now=JSON.stringify([sel,turns.map(m=>[m.id,m.state,(m.reply||'').length,m.receipt&&m.receipt.finished]),r&&r.board,r&&r.lanes.map(l=>l.state)]);
+ if(r&&online&&!all&&!cache[r.key]&&!asked.has(r.key)){asked.add(r.key);setTimeout(refresh,0)}
+ if(now===sig)return;sig=now;watch=[];
+ const head=$('head'),lanes=$('lanes');lanes.replaceChildren();head.replaceChildren();head.hidden=!r;
+ if(!r){const e=h('div','empty');e.append(h('b','','No runs yet'),document.createTextNode('Ask your agent to run something in parallel. Each harness gets its own lane here.'));lanes.append(e);return}
+ const later=[];head.append(h('h1','',r.title));
+ const facts=h('div','facts'),b=r.board,done=r.states.filter(s=>s==='done').length;
+ if(b)facts.append(h('span','chip',b.mode+(b.phase&&b.phase!=='draft'?' · '+b.phase:'')));else if(r.pass)facts.append(h('span','chip',r.pass));
+ facts.append(h('span','',done+' of '+r.states.length+' done'),h('span','','from '+r.host),h('span','',when(r.updated)));
+ if(b&&saved&&b.board){const a=h('a','','Open the board');a.href=b.board;facts.append(a)}
+ head.append(facts);
+ if(b&&b.decision){const v=h('div','verdict');v.append(h('b','',b.winner?'Chosen: '+b.winner:'Stopped'),document.createTextNode(b.decision));head.append(v)}
+ const firsts=turns.filter(m=>m.seq===1).map(m=>m.task),same=firsts.length&&firsts.every(t=>t===firsts[0]);
+ const brief=b?[b.prompt,b.brief&&'Background\n'+b.brief,b.criteria&&'What counts as done\n'+b.criteria].filter(Boolean).join('\n\n'):same?firsts[0]:'';
+ if(brief){const d=h('details','brief');d.open=brief.length<140;d.append(h('summary','','The brief every lane received'),h('div','body',brief));head.append(d)}
+ if(b&&b.host){const hs=b.host,L=laneBox('host',hs.name||'Host','Your own agent',hs.state);
+  L.scroll.append(hs.text?markdown(hs.text):h('p','hint',hs.state==='working'?'Solving the same brief on its own. Its answer appears here once it is in.':'No answer was recorded.'));
+  lanes.append(L.box)}
+ for(const lane of r.lanes){
+  const mine=turns.filter(m=>m.thread===lane.thread).sort((x,y)=>x.seq-y.seq),last=mine.at(-1)||lane;
+  const info=names[lane.provider]||{},usual=!info.model||info.model===lane.model,full=info.name||lane.provider,title=usual?short(lane.provider):full;
+  const L=laneBox(lane.provider,title,(full!==title?full+' · ':'')+(/-default$/.test(lane.model)?'default model':lane.model),last.state);
+  if(!mine.length)L.scroll.append(h('p','hint',online?'Loading…':'Open this run from the inbox to read it.'));
+  for(const m of mine){if(!same&&!b&&m.seq===1)L.scroll.append(fold('Its brief',h('div','raw',m.task)));L.scroll.append(turnBody(m,lane.provider))}
+  const rc=last.receipt||{};
+  if(last.state==='done'&&rc.finished&&rc.dispatched)L.pill.textContent='Done · '+clock(rc.finished-rc.dispatched);
+  for(const w of watch)if(mine.some(m=>m.id===w.id)){w.pill=L.pill;w.scroll=L.scroll}
+  if(online&&!saved&&last.state==='done'){const foot=h('footer'),ta=h('textarea'),go=h('button','go','Prepare');
+   ta.placeholder='Ask a follow-up';ta.setAttribute('aria-label','Follow-up for '+short(lane.provider));ta.rows=1;ta.value=typed[lane.thread]||'';ta.oninput=()=>typed[lane.thread]=ta.value;
+   go.onclick=async()=>{if(!ta.value.trim())return;go.disabled=true;try{const next=await call('advisor_prepare',{after:last.id,provider:lane.provider,task:ta.value});typed[lane.thread]='';say('Prepared a follow-up for '+short(lane.provider)+' ('+next.turns[0].id+'). Nothing was sent. Approve it in your chat.');await refresh()}catch(e){say(e.message)}finally{go.disabled=false}};
+   foot.append(ta,go);L.box.append(foot)}
+  lanes.append(L.box);if(mine.length>1)later.push(L.scroll)}
+ for(const el of later)el.scrollTop=el.scrollHeight;
+ tick()}
+
+function tick(){
+ const now=Date.now()/1000;
+ for(const w of watch){const v=live[w.id];
+  const start=v?v.started:w.since;if(w.pill)w.pill.textContent=(v?'Working':'Starting')+' · '+clock(now-start);
+  if(!v)continue;
+  const stick=w.scroll&&w.scroll.scrollHeight-w.scroll.scrollTop-w.scroll.clientHeight<60;
+  const steps=v.tools||[];
+  if(steps.length!==w.count||steps.at(-1)!==w.lastStep){w.trail.replaceChildren();for(const s of steps)w.trail.append(h('li','',s.replace(/_file\b/,'')));if(w.trail.lastChild)w.trail.lastChild.classList.add('now');w.count=steps.length;w.lastStep=steps.at(-1)}
+  if(v.text!==w.shown){w.text.textContent=(v.chars>v.text.length?'… ':'')+v.text;w.shown=v.text}
+  w.wait.hidden=!!v.text;
+  if(stick)w.scroll.scrollTop=w.scroll.scrollHeight}}
+
+function take(data){
+ if(!data||!data.threads)return;
+ threads=data.threads;if(data.harnesses)names=data.harnesses;
+ if(data.archive){all=data.archive;boards=data.councils||{}}
+ else if(data.messages&&data.messages.length){const key=data.messages.at(-1).run||data.messages.at(-1).thread;cache[key]=data.messages;if(data.council)boards[key]=data.council;
+  if(data.selected&&!sel){sel=key}}
+ for(const m of (all||Object.values(cache).flat()))if(m.live)live[m.id]=m.live;
+ const list=runs();if(focus){const t=threads.find(x=>x.thread===focus);if(t){sel=t.run||t.thread;sig='';focus=''}}
+ if(sel&&!list.some(r=>r.key===sel))sel='';
+ rail();main()}
+function say(text){$('notice').textContent=text}
+
+/* Host connection: an MCP app talks to its host by JSON-RPC over postMessage. */
+function rpc(method,params){return new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});parent.postMessage({jsonrpc:'2.0',id,method,params},'*');setTimeout(()=>{if(pending.delete(id))reject(Error('The host did not answer.'))},15000)})}
 function notify(method,params={}){parent.postMessage({jsonrpc:'2.0',method,params},'*')}
-function rpc(method,params){return new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});parent.postMessage({jsonrpc:'2.0',id,method,params},'*');setTimeout(()=>{if(pending.delete(id))reject(Error('Host did not respond.'))},12000)})}
 function read(x){if(x.isError)throw Error(x.content[0].text);return x.structuredContent||JSON.parse(x.content[0].text)}
 async function call(name,args){return read(await rpc('tools/call',{name,arguments:args}))}
-const pretty=s=>s[0].toUpperCase()+s.slice(1),date=n=>new Date(n*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-function sidebar(){
- $('tabs').replaceChildren();$('list').replaceChildren();
- for(const k of ['all','agy','claude']){let b=el('button',pretty(k),k===filter?'on':'');b.onclick=()=>{filter=k;sidebar()};$('tabs').append(b)}
- for(let t of threads.filter(x=>(filter==='all'||filter===x.provider)&&x.title.toLowerCase().includes($('search').value.toLowerCase()))){
- let b=el('button','','row '+(t.thread===selection?'selected':'')),l=el('div','','line');l.append(el('span',pretty(t.provider),t.provider),el('span',t.state,'tag '+t.state));b.append(l,el('strong',t.title),el('time',date(t.updated)+' · '+t.host));b.onclick=()=>{if(saved&&(saved.demo||saved.archive)){draw({...saved,messages:(saved.demo||saved.archive).filter(m=>m.thread===t.thread)});return}if(!saved&&selection!==t.thread){selection=t.thread;$('reply').value='';$('composer').hidden=true;refresh()}};$('list').append(b)}
- if(!$('list').children.length)$('list').append(el('p',threads.length?'No matches':'No assignments yet','hint'))
-}
-function draw(data){
- if(!data.threads)return;threads=data.threads;messages=data.messages||[];const last=messages.at(-1);
- if(last)selection=last.thread;sidebar();$('sync').textContent=saved?(saved.archive?'Local inbox':saved.demo?'Simulated preview':'Saved transcript'):threads.length+' conversations';
- const s=JSON.stringify(messages);if(sig===s)return;sig=s;$('turns').replaceChildren();$('composer').hidden=true;
- if(!last){$('turns').append(el('div','Prepare an assignment in your host or select a conversation.','empty'));return}
- $('topic').replaceChildren(el('h2',last.title),el('small',last.model+' · '+last.host+' · '+last.thread));
- for(let m of messages){let a=el('article'),head=el('div','','line');head.append(el('strong','Assignment '+m.seq),el('time',date(m.updated)));a.append(head,el('div',m.task,'text task'),el('span',pretty(m.provider),m.provider),el('div',m.reply||({preview:'Awaiting approval',starting:'Starting…',running:'Working independently…',inspect:'Stopped. Check the receipt before retrying.'}[m.state]||m.state),'text'));
- if(m.receipt?.kind==='file worker'){
-  const context=m.receipt.context;if(context){
-   const d=el('details');d.append(el('summary',context.project+' · '+context.lane+' · '+context.new_or_changed+' updated · '+context.unchanged+' unchanged'),el('p','Reference reads observed: '+(context.read_requests||[]).join(', '),'hint'));a.append(d);
-   if(context.requested?.length)a.append(el('p','Requested: '+context.requested.join(', '),'tag inspect'))
-  }
-  const job=m.receipt,changes=Object.keys(job.changed||{}),count=changes.length;
-  if(job.tools?.length)a.append(el('p',job.tools.map(t=>t.replace(/_file$/,'')).join('  →  '),'hint'));
-  if(count){let info=el('details');info.append(el('summary',count+' changed file'+(count===1?'':'s')+' · '+changes.join(', ')),el('code',job.diff||'See receipt'));a.append(info)}
-  if(job.reported?.length)a.append(el('p','Verified model · '+job.reported.join(', '),'hint'))
- }
- let more=el('details');more.append(el('summary','Turn ID and receipt'),el('code',m.id+'\n'+JSON.stringify(m.receipt||{},null,2)));a.append(more);$('turns').append(a)}
- $('turns').scrollTop=$('turns').scrollHeight;$('composer').hidden=!!saved||last.state!=='done'||!online;
-}
-function error(e){$('notice').textContent=e.message}
-async function refresh(){if(saved||!online)return;let id=selection;try{const data=await call('advisor_view',id?{thread:id}:{});if(id===selection)draw(data)}catch(e){error(e)}}
-$('refresh').onclick=refresh;$('search').oninput=sidebar;
-$('draft').onclick=async()=>{const a=messages.at(-1);$('draft').disabled=true;try{const next=await call('advisor_prepare',{after:a.id,provider:a.provider,task:$('reply').value});$('notice').textContent='Prepared '+next.turns[0].id+' · No message sent. Approve the preview in your host.';$('reply').value='';await refresh()}catch(e){error(e)}finally{$('draft').disabled=false}};
-if(saved){$('refresh').hidden=!saved.archive;draw(saved);if(saved.archive){$('refresh').onclick=()=>location.reload();$('notice').textContent='Local inbox · Refresh for updates · Last 20 turns in each of the 50 most recent conversations. Open your host to send a follow-up.'}if(saved.demo){$('sync').textContent='Simulated preview';$('notice').textContent='Offline demonstration • All messages are simulated. No subscription calls.'}}
-else if(window!==parent){
+let loading=false,again=false;
+async function refresh(){
+ if(saved||!online)return;if(loading){again=true;return}loading=true;
+ try{const r=runs().find(x=>x.key===sel),want=sel;const data=await call('advisor_view',r?{thread:r.lanes[0].thread}:{});
+  if(data.messages&&data.messages.length){const key=data.messages.at(-1).run||data.messages.at(-1).thread;if(key!==want&&want){cache[key]=data.messages;data.messages=[]}}
+  take(data)}catch(e){say(e.message)}finally{loading=false;if(again){again=false;setTimeout(refresh,0)}}}
+function theme(ctx){const t=ctx&&ctx.theme;if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}
+
+$('search').oninput=rail;$('refresh').onclick=()=>saved?location.reload():refresh();
+setInterval(tick,1000);
+if(saved){
+ const hash=decodeURIComponent(location.hash.slice(1));if(hash)sel=hash;
+ take(saved);
+ say(saved.archive?'Local inbox. It updates by itself while runs are active. Send follow-ups from your agent.':'Saved copy of one run.');
+ if(saved.live_src){
+  /* live.js is a small script the workers rewrite. Loading it needs no server. */
+  const own=new Map((saved.archive||saved.messages||[]).map(m=>[m.id,m.state]));
+  window.__advisorLive=d=>{
+   live=d.live||{};tick();
+   const changed=saved.archive?d.stamp&&d.stamp!==saved.stamp:Object.entries(d.states||{}).some(([id,s])=>own.has(id)&&own.get(id)!==s);
+   const mark=saved.archive?d.stamp:JSON.stringify([...own.keys()].map(id=>(d.states||{})[id]));
+   let tried='';try{tried=sessionStorage.getItem('advisor-reload')||''}catch(e){}
+   if(changed&&tried!==mark&&!String(getSelection())&&document.activeElement.tagName!=='TEXTAREA'){try{sessionStorage.setItem('advisor-reload',mark)}catch(e){}location.reload()}};
+  const pull=()=>{if(document.hidden)return;const s=document.createElement('script');s.src=saved.live_src+'?'+Date.now();s.onload=s.onerror=()=>s.remove();document.head.append(s)};
+  pull();setInterval(pull,1500)}
+}else if(window!==parent){
  addEventListener('message',e=>{if(e.source!==parent||!e.data||e.data.jsonrpc!=='2.0')return;const m=e.data;
- if(pending.has(m.id)){let cb=pending.get(m.id);pending.delete(m.id);if(m.error)cb.reject(Error(m.error.message));else cb.resolve(m.result)}
- if(m.method==='ui/notifications/tool-result'){try{draw(read(m.params))}catch(err){error(err)}}});
- rpc('ui/initialize',{appInfo:{name:'advisor-bridge',version:'0.1.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']},protocolVersion:'2026-01-26'}).then(()=>{online=true;notify('ui/notifications/initialized');notify('ui/notifications/size-changed',{height:Math.min(800,document.body.scrollHeight)});refresh();setInterval(()=>{if(!document.hidden&&threads.some(t=>['running','starting','preview'].includes(t.state)))refresh()},4500)}).catch(error)
-}else $('sync').textContent='Open through Advisor';
+  if(pending.has(m.id)){const cb=pending.get(m.id);pending.delete(m.id);if(m.error)cb.reject(Error(m.error.message));else cb.resolve(m.result)}
+  if(m.method==='ui/notifications/tool-result'){try{const d=read(m.params);if(d.selected){sel='';sig=''}if(!d.threads&&d.turns&&d.turns[0]){focus=d.turns[0].thread;refresh()}take(d)}catch(err){say(err.message)}}
+  if(m.method==='ui/notifications/host-context-changed')theme(m.params)});
+ rpc('ui/initialize',{appInfo:{name:'advisor-bridge',version:'1.5.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']},protocolVersion:'2026-01-26'}).then(res=>{
+  online=true;theme(res&&res.hostContext);notify('ui/notifications/initialized');notify('ui/notifications/size-changed',{height:720});rail();refresh();
+  let beat=0;setInterval(()=>{if(document.hidden)return;beat++;const s=threads.map(t=>t.state);
+   if(s.some(active)||(s.includes('preview')&&beat%3===0)||beat%10===0)refresh()},2500)}).catch(e=>say(e.message))
+}else{rail();main();say('Open this page through Advisor, or open Conversations.html for the local inbox.')}
 </script></body></html>

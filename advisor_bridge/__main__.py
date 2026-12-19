@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import webbrowser
+from pathlib import Path
 
 from . import __version__, bridge, council, installer
 from .paths import ASSETS, ROOT, RUNTIME, pack
@@ -46,11 +47,22 @@ def parser():
         p.add_argument("--no-open", action="store_true")
     p = sub.add_parser("preview", help="Prepare a task locally")
     p.add_argument("text")
-    p.add_argument("--provider", choices=["both", *bridge.PROVIDERS], default="both")
+    p.add_argument("--provider", default="both", help="A harness, both, all or harness:model")
+    p.add_argument("--model", help="A model of that harness")
     p.add_argument("--title", default="Independent answers")
-    p = sub.add_parser("launch", help="Inspect, approve and dispatch one or two exact preview IDs")
+    p = sub.add_parser("handoff", help="Prepare the same task and brief for another agent or model")
+    p.add_argument("task")
+    p.add_argument(
+        "--to", default="both", help="Targets, comma separated: claude, agy:MODEL, codex"
+    )
+    p.add_argument("--brief", help="A text file with what you know so far")
+    p.add_argument("--read", action="append", default=[], help="A text file it may read. Repeat.")
+    p.add_argument("--edit", action="append", default=[], help="A text file it may change. Repeat.")
+    p.add_argument("--title")
+    sub.add_parser("harnesses", help="List harnesses, models and the clearance policy")
+    p = sub.add_parser("launch", help="Inspect, approve and dispatch exact preview IDs")
     p.add_argument("ids", nargs="+")
-    p = sub.add_parser("status", help="Collect one or two results, or list recent turns")
+    p = sub.add_parser("status", help="Collect results by ID, or list recent turns")
     p.add_argument("ids", nargs="*")
     p.add_argument("--wait", type=int, default=0)
     sub.add_parser("council", help="Read one local Council JSON action on stdin")
@@ -77,13 +89,17 @@ def control(a):
     if a.cmd == "doctor":
         print("Advisor Bridge", __version__, "| Python", sys.version.split()[0])
         print("Local storage:", ROOT)
-        for k in bridge.PROVIDERS:
+        for row in bridge.hx.describe():
             try:
-                path = bridge.cli.executable(k)
+                path = " ".join(bridge.hx.prefix(row["provider"]))
             except ValueError:
                 path = "not detected"
-            print(k, bridge.cli.MODELS[k], path)
+            state = "on" if row["enabled"] else "off (experimental, enable in settings.json)"
+            print(row["provider"], row["model"], state, path)
+        print("Clearance:", bridge.cl.policy(), "| Settings:", bridge.cl.file())
         print("No provider calls or sign-in checks were made.")
+    if a.cmd == "harnesses":
+        dump(bridge.harnesses())
     if a.cmd in ("demo", "inbox"):
         ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
         if a.cmd == "demo":
@@ -96,7 +112,17 @@ def control(a):
         if not a.no_open:
             webbrowser.open(path.as_uri())
     if a.cmd == "preview":
-        dump(bridge.preview(a.provider, a.title, a.text))
+        dump(bridge.preview(a.provider, a.title, a.text, model=a.model))
+    if a.cmd == "handoff":
+        # Copies of the named files are sent. The originals are never changed.
+        files = [
+            dict(name=Path(name).name, text=Path(name).read_text("utf8"), editable=name in a.edit)
+            for name in dict.fromkeys(a.read + a.edit)
+        ]
+        brief = Path(a.brief).read_text("utf8") if a.brief else None
+        out = bridge.handoff(a.to, a.task, brief=brief, files=files or None, title=a.title)
+        dump(dict(targets=out["targets"], files=out["files"], notes=list(bridge.cl.NOTES)))
+        print("Nothing was sent. To send: advisor-bridge launch", *(t["id"] for t in out["turns"]))
     if a.cmd == "status":
         dump(bridge.wait(a.ids, a.wait) if a.ids else bridge.view())
     if a.cmd == "council":
@@ -104,8 +130,8 @@ def control(a):
     if a.cmd == "launch":
         if not sys.stdin.isatty():
             raise ValueError("Interactive terminal confirmation required.")
-        if not 1 <= len(a.ids) <= 2:
-            raise ValueError("Choose one or two IDs.")
+        if not 1 <= len(a.ids) <= bridge.BATCH:
+            raise ValueError(f"Choose one to {bridge.BATCH} IDs.")
         for key in a.ids:
             r = bridge.one_turn(key)
             if r["state"] != "preview":

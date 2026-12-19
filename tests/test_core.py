@@ -2,14 +2,19 @@
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from advisor_bridge import bridge as b
+from advisor_bridge import clearance, council
 from advisor_bridge import context_engine as ctx
-from advisor_bridge import council, providers
+from advisor_bridge import harness as hx
+
+STUB = Path(__file__).with_name("stub_cli.py")
 
 
 class PrivateState(unittest.TestCase):
@@ -20,8 +25,10 @@ class PrivateState(unittest.TestCase):
         self.enterContext(
             patch.multiple(b, ROOT=self.root, DATA=self.root / "threads", HOST="Local host")
         )
+        self.enterContext(patch.object(clearance, "ROOT", self.root))
         self.enterContext(patch.dict(os.environ, {}))
-        os.environ.pop("ADVISOR_BRIDGE_CHILD", None)
+        for name in ("ADVISOR_BRIDGE_CHILD", "ADVISOR_PI_PROVIDER", "STUB_FAIL", "STUB_ODD"):
+            os.environ.pop(name, None)
         self.no_calls = self.enterContext(
             patch("subprocess.run", side_effect=AssertionError("no external tools"))
         )
@@ -31,6 +38,9 @@ class PrivateState(unittest.TestCase):
 
     def action(self, action, **kw):
         return council.run(b, action, **kw)
+
+    def settings(self, **kw):
+        (self.root / "settings.json").write_text(json.dumps(kw), "utf8")
 
     def task(self, mode="council", **kw):
         return self.action(
@@ -53,7 +63,7 @@ class PrivateState(unittest.TestCase):
 
         with (
             patch.object(b.jobs, "execute", side_effect=stub),
-            patch.object(providers, "request", return_value=(answer, {})),
+            patch.object(hx, "request", return_value=answer),
         ):
             b.worker(turn)
         os.environ.pop("ADVISOR_BRIDGE_CHILD", None)
@@ -172,13 +182,20 @@ class Workflow(PrivateState):
             b.jobs.files_at(self.root, spec)
 
     def test_no_hidden_records(self):
-        result, tools = b.jobs.summarize(
-            '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"hidden"},{"type":"tool_use","name":"Read","input":"private"}]}}\n{"type":"result","result":"Visible"}',
-            "claude",
-        )
-        self.assertEqual(tools, ["Read"])
-        self.assertEqual(result["result"], "Visible")
-        self.assertEqual(providers.extract("agy", '{"status":"SUCCESS","response":"OK"}')[0], "OK")
+        s = hx.Stream("claude")
+        for line in (
+            '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"hidden"},{"type":"tool_use","name":"Read","input":"private"}]}}',
+            '{"type":"result","subtype":"success","result":"Visible"}',
+        ):
+            s.feed(line)
+        self.assertEqual(s.trail(), ["Read"])
+        self.assertEqual(s.finish()[0], "Visible")
+        self.assertNotIn("hidden", s.text + str(s.tools))
+        self.assertNotIn("private", s.text + str(s.tools))
+        for field in ("response", "result", "text"):
+            whole = hx.Stream("agy")
+            whole.whole('{\n "status": "SUCCESS",\n "' + field + '": "OK"\n}')
+            self.assertEqual(whole.finish()[0], "OK")
 
     def test_delta(self):
         lines = "".join("variable " + str(i) + "\n" for i in range(100))
@@ -196,3 +213,296 @@ class Workflow(PrivateState):
         summary = a["references"]["agy"]["context"]
         self.assertEqual(summary["changed_keys"], ["materials.example"])
         self.assertTrue(0 < summary["delta_chars"] < len(lines))
+
+
+class Clearance(PrivateState):
+    def test_ordinary_text_passes(self):
+        for fine in (
+            "Keep the token budget small.",
+            "The secret to speed is caching.",
+            "A task-oriented approach.",
+            "Use @property and @media rules.",
+            "See doi 10.1234/abcd.5678901234.",
+        ):
+            self.assertEqual(clearance.outbound(fine, 200), fine)
+
+    def test_credentials_always_refused(self):
+        self.settings(clearance="open")
+        for bad in ("api_key = abcdef123456", "password: hunter2hunter2", "sk-" + "a" * 24):
+            with self.assertRaises(ValueError):
+                clearance.outbound(bad, 200)
+            with self.assertRaises(ValueError):
+                clearance.soften(bad, 200)
+
+    def test_strict_refuses_and_open_notes(self):
+        text = "Mail sam@example.org or read https://example.org/a"
+        with self.assertRaises(ValueError):
+            clearance.outbound(text, 200)
+        self.settings(clearance="open")
+        clearance.NOTES.clear()
+        self.assertEqual(clearance.outbound(text, 200), text)
+        self.assertEqual(clearance.NOTES, ["text: address", "text: link"])
+
+    def test_brief_is_masked_not_refused(self):
+        clearance.NOTES.clear()
+        sent = clearance.soften("Repo at /home/sam/shop. Docs https://example.org/x. Keep it.", 500)
+        self.assertNotIn("sam", sent)
+        self.assertNotIn("example.org", sent)
+        self.assertIn("[path]", sent)
+        self.assertIn("[link]", sent)
+        self.assertIn("Keep it.", sent)
+        self.assertIn("masked", clearance.NOTES[0])
+
+    def test_reply_is_kept_and_flagged(self):
+        text, flags = clearance.inbound("Write to sam@example.org about token budgets.")
+        self.assertIn("sam@example.org", text)
+        self.assertEqual(flags, ["address"])
+        with self.assertRaises(ValueError):
+            clearance.inbound("  ")
+
+
+class Targets(PrivateState):
+    def test_defaults(self):
+        self.assertEqual(hx.targets("both"), [("agy", "agy-default"), ("claude", "claude-default")])
+        self.assertEqual(hx.targets("all"), hx.targets("both"))
+        self.assertEqual(hx.targets("Claude Code"), [("claude", "claude-default")])
+        self.assertEqual(hx.model_args("agy"), [])
+
+    def test_experimental_harnesses_are_off(self):
+        with self.assertRaises(ValueError):
+            hx.targets("codex")
+        self.settings(harnesses={"codex": True, "pi": True})
+        self.assertEqual(hx.targets("codex"), [("codex", "codex-default")])
+        with self.assertRaises(ValueError):
+            hx.targets("pi")
+        self.settings(harnesses={"codex": True, "pi": True}, pi_provider="test")
+        self.assertEqual(len(hx.targets("all")), 4)
+
+    def test_model_names(self):
+        self.settings(models={"agy": ["small-fast-high", "small-fast-low"], "claude": ["opus-5-5"]})
+        self.assertEqual(hx.targets("agy", "fast high"), [("agy", "small-fast-high")])
+        self.assertEqual(hx.targets("claude:opus 5.5"), [("claude", "opus-5-5")])
+        self.assertEqual(hx.targets("opus"), [("claude", "opus-5-5")])
+        self.assertEqual(hx.targets("claude:some-new-model"), [("claude", "some-new-model")])
+        self.assertEqual(hx.model_args("claude", "opus-5-5"), ["--model", "opus-5-5"])
+        for bad in (("agy", "fast"), ("nobody", None), ("both", "x"), ("claude", "a b;c")):
+            with self.assertRaises(ValueError):
+                hx.targets(*bad)
+
+    def test_turn_keeps_its_model(self):
+        a = b.preview("claude", "Name", "Do a useful task", model="some-new-model")["turns"][0]
+        self.assertEqual(a["model"], "some-new-model")
+        self.complete(a["id"], "Ready")
+        again = b.preview("claude", task="More detail", after=a["id"])["turns"][0]
+        self.assertEqual(again["model"], "some-new-model")
+
+
+class Handoff(PrivateState):
+    files = [dict(name="notes.md", text="# Stock\n", editable=True)]
+
+    def test_preview_only_host_never_launches(self):
+        out = b.handoff(
+            "claude", "Add a line.", brief="Goal: tidy.", files=self.files, authorized=True
+        )
+        self.assertFalse(out["launched"])
+        self.assertIn("Preview only", out["notice"])
+        self.assertEqual(out["turns"][0]["state"], "preview")
+        self.assertIn("Goal: tidy.", b.one_turn(out["turns"][0]["id"])["packet"])
+
+    def test_launch_when_the_host_is_trusted(self):
+        with patch.object(b, "HOST_LAUNCH", True), patch("subprocess.Popen") as started:
+            out = b.handoff("agy, claude", "Add a line.", files=self.files, authorized=True)
+            self.assertTrue(out["launched"])
+            self.assertEqual(started.call_count, 2)
+            self.assertEqual({t["state"] for t in out["turns"]}, {"starting"})
+            again = b.handoff("agy, claude", "Add a line.", files=self.files, authorized=True)
+            self.assertFalse(again["launched"])
+            self.assertEqual(started.call_count, 2)
+
+    def test_long_brief_travels_as_a_file(self):
+        brief = "\n".join(f"- finding {i} is settled" for i in range(400))
+        out = b.handoff("claude", "Add a line.", brief=brief, files=self.files)
+        names = {f["name"]: f["editable"] for f in out["files"]}
+        self.assertEqual(names, {"notes.md": True, "brief.md": False})
+        with self.assertRaises(ValueError):
+            b.handoff("claude", "Go.", files=[dict(name="brief.md", text="x", editable=False)])
+
+    def test_brief_under_strict_clearance(self):
+        out = b.dispatch(
+            "tools/call",
+            dict(
+                name="advisor_handoff",
+                arguments=dict(to="claude", task="Fix it.", brief="Repo at /home/sam/shop."),
+            ),
+        )
+        self.assertFalse(out.get("isError"))
+        info = out["structuredContent"]
+        self.assertIn("masked", info["clearance_notes"][0])
+        self.assertNotIn("/home/sam", b.one_turn(info["turns"][0]["id"])["packet"])
+
+
+class Terminal(PrivateState):
+    def cli(self, *args):
+        from advisor_bridge import __main__ as entry
+
+        with patch("builtins.print") as shown:
+            entry.control(entry.parser().parse_args(list(args)))
+        return " ".join(str(a) for call in shown.call_args_list for a in call.args)
+
+    def test_handoff_previews_and_sends_nothing(self):
+        note = self.root / "notes.md"
+        note.write_text("# Stock\n", "utf8")
+        brief = self.root / "brief.txt"
+        brief.write_text("Goal: tidy.", "utf8")
+        text = self.cli(
+            "handoff",
+            "Add a line.",
+            "--to",
+            "claude:opus,agy",
+            "--brief",
+            str(brief),
+            "--edit",
+            str(note),
+        )
+        self.assertIn("Nothing was sent", text)
+        turns = b.view()["threads"]
+        self.assertEqual([t["state"] for t in turns], ["preview", "preview"])
+        self.assertEqual({t["model"] for t in turns}, {"opus", "agy-default"})
+        self.assertEqual(note.read_text("utf8"), "# Stock\n")
+
+    def test_doctor_and_harnesses(self):
+        text = self.cli("doctor")
+        self.assertIn("codex", text)
+        self.assertIn("No provider calls", text)
+        self.assertIn("strict", self.cli("harnesses"))
+
+
+class Parsers(unittest.TestCase):
+    def read(self, family, lines, model=None):
+        s = hx.Stream(family, ["notes.md"], model)
+        for line in lines:
+            s.feed(json.dumps(line))
+        return s
+
+    def test_codex(self):
+        s = self.read(
+            "codex",
+            [
+                {"type": "item.started", "item": {"type": "command_execution", "command": "ls"}},
+                {"type": "item.completed", "item": {"type": "agent_message", "text": "Done."}},
+                {"type": "turn.completed", "usage": {"input_tokens": 9, "output_tokens": 2}},
+            ],
+        )
+        self.assertEqual(s.finish(), ("Done.", [], []))
+        self.assertEqual(s.trail(), ["shell"])
+        self.assertEqual(s.usage, {"input_tokens": 9, "output_tokens": 2})
+
+    def test_pi(self):
+        message = {
+            "role": "assistant",
+            "model": "m-1",
+            "content": [{"type": "text", "text": "Done."}],
+        }
+        s = self.read(
+            "pi",
+            [
+                {"type": "tool_execution_start", "toolName": "read", "args": {"path": "notes.md"}},
+                {"type": "message_end", "message": message},
+                {"type": "agent_end"},
+            ],
+            "m-1",
+        )
+        self.assertEqual(s.finish(), ("Done.", ["m-1"], []))
+        self.assertEqual(s.trail(), ["read notes.md"])
+
+    def test_other_model_is_flagged_not_dropped(self):
+        result = {
+            "type": "result",
+            "subtype": "success",
+            "result": "Kept.",
+            "modelUsage": {"x": {}},
+        }
+        self.assertEqual(self.read("claude", [result], "opus").finish()[2], ["unexpected-model"])
+        self.assertEqual(self.read("claude", [result]).finish()[2], [])
+
+    def test_failure_has_no_answer(self):
+        with self.assertRaises(ValueError):
+            self.read("codex", [{"type": "turn.failed"}]).finish()
+        with self.assertRaises(ValueError):
+            self.read("agy", [{"event": "result", "result": {"status": "ERROR"}}]).finish()
+
+
+class LiveRun(unittest.TestCase):
+    """Real child processes, with a stand-in for each agent CLI. No logins, no network."""
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.enterContext(
+            patch.multiple(b, ROOT=self.root, DATA=self.root / "threads", HOST="Local host")
+        )
+        self.enterContext(patch.object(clearance, "ROOT", self.root))
+        self.enterContext(patch.dict(os.environ, {"ADVISOR_PI_PROVIDER": "test"}))
+        for name in ("ADVISOR_BRIDGE_CHILD", "STUB_FAIL", "STUB_ODD", "STUB_HANG", "STUB_DELAY"):
+            os.environ.pop(name, None)
+        self.enterContext(
+            patch.object(
+                hx, "prefix", lambda key: [sys.executable, "-I", str(STUB), hx.REG[key]["family"]]
+            )
+        )
+        self.enterContext(patch.object(hx, "check_plan", lambda *a: None))
+        (self.root / "settings.json").write_text('{"harnesses":{"codex":true,"pi":true}}', "utf8")
+
+    def run_turns(self, ids):
+        with b.connect() as c:
+            for key in ids:
+                c.execute("UPDATE turn SET state='starting' WHERE id=?", (key,))
+        for key in ids:
+            b.worker(key)
+            os.environ.pop("ADVISOR_BRIDGE_CHILD", None)
+        return [b.one_turn(key) for key in ids]
+
+    def test_every_harness_edits_its_own_copy(self):
+        files = [dict(name="notes.md", text="# Stock\n", editable=True)]
+        out = b.handoff("all", "Add one line to notes.md.", brief="Goal: tidy.", files=files)
+        turns = self.run_turns([t["id"] for t in out["turns"]])
+        self.assertEqual([t["provider"] for t in turns], ["agy", "claude", "codex", "pi"])
+        for t in turns:
+            receipt = json.loads(t["receipt"])
+            self.assertEqual(t["state"], "done", receipt)
+            self.assertIn("Added one line", t["answer"])
+            self.assertEqual(list(receipt["changed"]), ["notes.md"])
+            self.assertTrue(receipt["tools"])
+            self.assertNotIn("hidden reasoning", t["answer"] + t["receipt"])
+        live = (self.root / "live.js").read_text("utf8")
+        self.assertTrue(live.startswith("window.__advisorLive"))
+        view = b.view(turns[0]["thread"])
+        self.assertEqual(len({m["thread"] for m in view["messages"]}), 4)
+
+    def test_odd_reply_is_kept_and_failure_is_explained(self):
+        os.environ.update(STUB_ODD="claude", STUB_FAIL="agy")
+        files = [dict(name="notes.md", text="# Stock\n", editable=True)]
+        out = b.delegate("both", "Stock", "Add one line to notes.md.", files, model=None)
+        agy, claude = self.run_turns([t["id"] for t in out["turns"]])
+        self.assertEqual(claude["state"], "done")
+        self.assertEqual(json.loads(claude["receipt"])["flags"], ["address", "link"])
+        self.assertEqual(agy["state"], "inspect")
+        self.assertEqual(json.loads(agy["receipt"])["diagnostic"], "quota")
+        with self.assertRaises(ValueError):
+            b.launch([agy["id"]], True)
+
+    def test_chosen_model_reaches_the_cli(self):
+        out = b.preview("claude", "Name", "Say hello.", model="some-new-model")
+        turn = self.run_turns([out["turns"][0]["id"]])[0]
+        self.assertEqual(turn["state"], "done")
+        self.assertEqual(json.loads(turn["receipt"])["reported"], ["some-new-model"])
+        text = b.preview("agy", "Name", "Say hello.")
+        self.assertEqual(self.run_turns([text["turns"][0]["id"]])[0]["state"], "done")
+
+    def test_timeout_stops_the_child(self):
+        os.environ["STUB_HANG"] = "1"
+        stream = hx.Stream("claude")
+        with self.assertRaises(subprocess.TimeoutExpired):
+            hx.run(hx.prefix("claude"), "", self.root, 5, stream, hx.Live(self.root, "none"))
+        self.assertEqual(stream.lines, 1)

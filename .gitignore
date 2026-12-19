@@ -22,6 +22,8 @@ threads/
 jobs/
 councils/
 Conversations.html
+live.js
+settings.json
 *.local.json
 .idea/
 .vscode/

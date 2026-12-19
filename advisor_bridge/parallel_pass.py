@@ -3,16 +3,15 @@
 import time
 
 
-def shared(b, c, project, only, blind):
+def shared(b, c, project, only, blind, providers=("agy", "claude")):
     # Provider-specific records must never become common via an intersection error.
     if blind:
         return b.cx.plan(c, project, "agy", True, only)
     pool = b.cx.catalog(c, project)
     keys = [k for k, v in pool.items() if v["audience"] == "both"] if only is None else only
-    left = b.cx.plan(c, project, "agy", False, keys)
-    right = b.cx.plan(c, project, "claude", False, keys)
-    b.check(left == right, "Use shared records only for parallel work.")
-    return left
+    plans = [b.cx.plan(c, project, p, False, keys) for p in providers]
+    b.check(all(x == plans[0] for x in plans), "Use shared records only for parallel work.")
+    return plans[0]
 
 
 def submit(b, d, entry):
@@ -45,7 +44,7 @@ def lanes(b, c, d, visible):
         turn = b.one(c, key)
         result.append(
             dict(
-                name=provider.capitalize(),
+                name=b.hx.REG[provider]["short"],
                 role=provider,
                 id=key,
                 label=d["labels"][provider] + "1",
