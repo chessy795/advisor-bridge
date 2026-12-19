@@ -21,7 +21,8 @@ class PrivateState(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
-        self.root = Path(scratch.name)
+        # The real state folder is always resolved. A temp folder can sit behind a link.
+        self.root = Path(scratch.name).resolve()
         self.enterContext(
             patch.multiple(b, ROOT=self.root, DATA=self.root / "threads", HOST="Local host")
         )
@@ -438,7 +439,8 @@ class LiveRun(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
-        self.root = Path(scratch.name)
+        # The real state folder is always resolved. A temp folder can sit behind a link.
+        self.root = Path(scratch.name).resolve()
         self.enterContext(
             patch.multiple(b, ROOT=self.root, DATA=self.root / "threads", HOST="Local host")
         )
