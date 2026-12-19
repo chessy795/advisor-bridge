@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from advisor_bridge import bridge as b
-from advisor_bridge import clearance, council
+from advisor_bridge import clearance, commands, council
 from advisor_bridge import context_engine as ctx
 from advisor_bridge import harness as hx
 
@@ -340,6 +340,78 @@ class Handoff(PrivateState):
         info = out["structuredContent"]
         self.assertIn("masked", info["clearance_notes"][0])
         self.assertNotIn("/home/sam", b.one_turn(info["turns"][0]["id"])["packet"])
+
+
+class Commands(PrivateState):
+    def prompt(self, name, **args):
+        out = b.dispatch("prompts/get", {"name": name, "arguments": args})
+        return out["messages"][0]["content"]["text"]
+
+    def test_the_server_lists_the_commands(self):
+        names = [p["name"] for p in b.dispatch("prompts/list", {})["prompts"]]
+        self.assertEqual(names, ["handoff", "parallel", "opinion", "inbox", "advisor-comparison"])
+
+    def test_a_served_prompt_is_never_an_approval(self):
+        for name in ("handoff", "parallel", "opinion"):
+            text = self.prompt(name)
+            self.assertNotIn("authorized=true", text)
+            self.assertIn("Prepare the preview first", text)
+            # The approval rule stands above the steps.
+            self.assertLess(text.index("Prepare the preview first"), text.index("\n1. "))
+        self.assertIn("Target: claude:opus.", self.prompt("handoff", to="claude:opus"))
+        self.assertIn("Launch nothing", self.prompt("inbox"))
+        self.assertIn(
+            "Pick a cache key.", self.prompt("advisor-comparison", task="Pick a cache key.")
+        )
+        with self.assertRaises(commands.Unknown):
+            self.prompt("nope")
+
+    def test_arguments_are_cut_and_cleaned(self):
+        text = commands.text("handoff", {"to": "codex\x00", "note": "x" * 9000})
+        self.assertIn("Target: codex.", text)
+        self.assertLess(len(text), 7000)
+
+    def test_only_a_file_the_person_starts_carries_the_yes(self):
+        home = self.root / "home"
+        for name in ("XDG_CONFIG_HOME", "CODEX_HOME"):
+            os.environ.pop(name, None)
+        for host in ("claude", "opencode", "codex"):
+            made = commands.write(host, home)
+            self.assertEqual(len(made), 4)
+            self.assertEqual(commands.write(host, home), made)
+        skill = (home / ".claude/skills/handoff/SKILL.md").read_text("utf8")
+        self.assertIn("disable-model-invocation: true", skill)
+        self.assertIn("authorized=true", skill)
+        self.assertIn("$ARGUMENTS", skill)
+        for other in (".config/opencode/commands/handoff.md", ".codex/skills/handoff/SKILL.md"):
+            text = (home / other).read_text("utf8")
+            self.assertNotIn("authorized=true", text)
+            self.assertLess(text.index("Prepare the preview first"), text.index("\n1. "))
+        self.assertNotIn(
+            "authorized=true", (home / ".claude/skills/inbox/SKILL.md").read_text("utf8")
+        )
+
+    def test_a_file_from_someone_else_is_left_alone(self):
+        home = self.root / "home"
+        other = home / ".claude/skills/inbox/SKILL.md"
+        other.parent.mkdir(parents=True)
+        other.write_text("mine", "utf8")
+        for remove in (False, True):
+            with self.assertRaisesRegex(ValueError, "not written by Advisor Bridge"):
+                commands.write("claude", home, remove=remove)
+        self.assertEqual(other.read_text("utf8"), "mine")
+        self.assertFalse((home / ".claude/skills/handoff").exists())
+
+    def test_removal_takes_only_our_files(self):
+        home = self.root / "home"
+        commands.write("claude", home)
+        (home / ".claude/skills/parallel/notes.txt").write_text("keep", "utf8")
+        self.assertEqual(len(commands.write("claude", home, remove=True, dry=True)), 4)
+        self.assertTrue((home / ".claude/skills/handoff/SKILL.md").exists())
+        commands.write("claude", home, remove=True)
+        self.assertFalse((home / ".claude/skills/handoff").exists())
+        self.assertTrue((home / ".claude/skills/parallel/notes.txt").exists())
+        self.assertEqual(commands.write("claude", home, remove=True), [])
 
 
 class Terminal(PrivateState):

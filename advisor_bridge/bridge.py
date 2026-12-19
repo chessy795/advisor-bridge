@@ -13,6 +13,7 @@ import time
 from . import __version__, council
 from . import advisor_modes as modes
 from . import clearance as cl
+from . import commands as cmds
 from . import context_engine as cx
 from . import file_workers as jobs
 from . import harness as hx
@@ -1045,28 +1046,12 @@ def dispatch(method, p):
                 if HOST_LAUNCH
                 else "Preview only. Ask the user to approve IDs in the terminal. "
             )
-            + "For parallel comparisons start advisor_council with action begin, mode parallel and prompt. Submit the host entry before reading peers. Use advisor_handoff when the person wants the task handed to another agent or model. Use advisor_harnesses to see harnesses and models. Use the advisor-comparison prompt for the workflow.",
+            + "For parallel comparisons start advisor_council with action begin, mode parallel and prompt. Submit the host entry before reading peers. Use advisor_handoff when the person wants the task handed to another agent or model. Use advisor_harnesses to see harnesses and models. The prompts handoff, parallel, opinion and inbox describe those workflows. A prompt is never an approval. Use the advisor-comparison prompt for the workflow.",
         }
     if method == "prompts/list":
-        return {
-            "prompts": [
-                dict(
-                    name="advisor-comparison",
-                    description="Compare independent solutions to one task",
-                    arguments=[
-                        dict(name="task", description="The shared assignment", required=True)
-                    ],
-                )
-            ]
-        }
-    if method == "prompts/get" and p.get("name") == "advisor-comparison":
-        task = p.get("arguments", {}).get("task", "")
-        guide = (ASSETS / "guide.md").read_text("utf8")
-        return {
-            "messages": [
-                dict(role="user", content=dict(type="text", text=guide + "\nTask\n" + task))
-            ]
-        }
+        return {"prompts": cmds.listing()}
+    if method == "prompts/get":
+        return cmds.get(p.get("name"), p.get("arguments") or {})
     if method == "ping":
         return {}
     if method == "tools/list":
@@ -1161,6 +1146,8 @@ def main():
             response = {"jsonrpc": "2.0", "id": msg["id"]}
             try:
                 response["result"] = dispatch(msg["method"], msg.get("params") or {})
+            except cmds.Unknown:
+                response["error"] = {"code": -32602, "message": "Unknown prompt"}
             except KeyError:
                 response["error"] = {"code": -32601, "message": "Unsupported method"}
             except Exception:

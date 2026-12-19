@@ -76,7 +76,28 @@ Your assistant calls `advisor_handoff` with three things: the task, a brief (the
 - **Nothing is thrown away.** A reply that holds a link or an address is kept and marked. A run that stops shows why, with what it had written so far.
 - **From a terminal too.** `advisor-bridge handoff "Fix the race in cache.py" --to claude:opus --brief notes.md --edit cache.py`, then `advisor-bridge launch ID`.
 
-Hand-off is new in 0.2.0. That version is on `main` and has no tagged release yet. To try it now, drop `@v0.1.0` from the install command. Live streaming and the Codex and Pi adapters were tested against stand-in CLIs. [Tell us what a real run does.](CONTRIBUTING.md)
+## Four commands
+
+| Command | What it does |
+|:--|:--|
+| `/handoff claude:opus` | Hand the current task, a brief and the files that matter to that agent or model. |
+| `/parallel` | Give the same prompt to the other agents while yours keeps solving, then compare. |
+| `/opinion agy` | Ask one other model to challenge the current plan or answer. |
+| `/inbox` | Show what is running and what came back. |
+
+```sh
+advisor-bridge commands --host claude     # also: opencode, codex
+```
+
+That writes the short names. Who may start a command decides what it approves:
+
+- **Claude Code.** The files are marked so that only you can start them. Typing one with a named target is your approval for that one launch to that target.
+- **OpenCode and Codex.** A model, a plugin or an agent can start these too, so they prepare a preview and ask first. In Codex, invoke them as `$handoff`.
+- **Any host that shows MCP prompts.** The server offers the same four as prompts. They always preview first, because the server cannot tell who started one.
+
+On the default preview-only install no command launches anything. It returns the IDs and you run `advisor-bridge launch ID`.
+
+Hand-off and the commands are new in 0.2.0. That version is on `main` and has no tagged release yet. To try it now, drop `@v0.1.0` from the install command. Live streaming and the Codex and Pi adapters were tested against stand-in CLIs. [Tell us what a real run does.](CONTRIBUTING.md)
 
 ## Why keep the originals?
 

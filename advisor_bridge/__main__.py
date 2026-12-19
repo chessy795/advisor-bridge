@@ -7,7 +7,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, bridge, council, installer
+from . import __version__, bridge, commands, council, installer
 from .paths import ASSETS, ROOT, RUNTIME, pack
 
 
@@ -60,6 +60,14 @@ def parser():
     p.add_argument("--edit", action="append", default=[], help="A text file it may change. Repeat.")
     p.add_argument("--title")
     sub.add_parser("harnesses", help="List harnesses, models and the clearance policy")
+    p = sub.add_parser(
+        "commands", help="Write /handoff, /parallel, /opinion and /inbox into a host"
+    )
+    p.add_argument(
+        "--host", choices=("claude", "opencode", "codex"), action="append", required=True
+    )
+    p.add_argument("--remove", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("launch", help="Inspect, approve and dispatch exact preview IDs")
     p.add_argument("ids", nargs="+")
     p = sub.add_parser("status", help="Collect results by ID, or list recent turns")
@@ -82,6 +90,12 @@ def control(a):
         return installer.install(
             a.host, getattr(a, "allow_launch", False), a.cmd == "uninstall", a.dry_run
         )
+    if a.cmd == "commands":
+        word = "Would touch" if a.dry_run else "Removed" if a.remove else "Wrote"
+        for host in dict.fromkeys(a.host):
+            for path in commands.write(host, remove=a.remove, dry=a.dry_run):
+                print(word, path)
+        return None
     if a.cmd == "config":
         if not RUNTIME.exists():
             pack(RUNTIME)

@@ -105,6 +105,28 @@ The host assistant writes the brief. The bridge cannot read the host's conversat
 
 A follow-up stays on the model that answered. A turn keeps the model it was previewed with, even if the default changes before launch.
 
+## Commands
+
+`advisor-bridge commands --host claude` writes four command files. Repeat `--host` for `opencode` and `codex`. `--dry-run` lists the paths. `--remove` deletes them again. A file the bridge did not write is never overwritten or removed.
+
+| Command | Arguments | What the host does |
+|:--|:--|:--|
+| `/handoff` | target, then what to hand off | Writes the brief, picks the files and calls `advisor_handoff` |
+| `/parallel` | the task, if not the current one | Starts a `parallel` case, solves it too, then compares |
+| `/opinion` | who to ask, then what to look at | Freezes its answer and starts an `opinion` case with that reviewer |
+| `/inbox` | a run title or ID | Calls `advisor_view` and reports what is running and what came back |
+
+Where the files go and what a command approves:
+
+| Host | Files | Approval |
+|:--|:--|:--|
+| Claude Code | `~/.claude/skills/NAME/SKILL.md`, marked `disable-model-invocation` | A typed command with a named target approves that one launch |
+| OpenCode | `~/.config/opencode/commands/NAME.md` | Preview first, then your yes |
+| Codex | `~/.codex/skills/NAME/SKILL.md`, invoked as `$NAME` | Preview first, unless your own message names the target |
+| MCP prompts, any host | none, the server offers them | Preview first, then your yes |
+
+The approval never extends to another target, a retry or a review round. On a preview-only server a command returns preview IDs and the terminal `launch` line. These commands are host instructions: how well a host follows them depends on the host's model.
+
 ## Settings
 
 Optional. Create `settings.json` in the state directory (`~/.advisor-bridge` by default). Only you edit it. No tool can change it.
